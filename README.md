@@ -17,6 +17,7 @@ uses an independent worker per batch/method, and writes raw evidence outside Git
 
 ```bash
 cd /homes/ruoxi07/repo/LCS
+export LD_LIBRARY_PATH=/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/compat:/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/cuda13/nvidia/cu13/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 /homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python \
   benchmarks/bench_ouro_2k.py gate1 \
   --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-1
@@ -34,3 +35,13 @@ active-row `emit_per_row` and outer-loop `gamma_outer = 127 / n_cycles`.
 
 See `experiments/2026-12-03-ouro-lcs-vs-floodgates/record.md` for the plan,
 10-round budget, gates, environment and evidence locations.
+
+## Native LCS candidate (Gate 2 pending)
+
+`lcs.engines.lcs_engine.LCSEngine` implements Q_VER=4, Q_TOTAL=5 for ut>0,
+with private temporary KV and accepted-prefix publication. It is a candidate,
+not yet validated on the GPU. `benchmarks/check_lcs_attention.py` checks masks,
+poisoned rejected branches, exact DET verifier output and commit ownership.
+`benchmarks/bench_lcs.py --output <external-log-directory> --profile` runs paired
+DET=1/0 AR and LCS workers. Both require an actually idle GPU; the launcher
+refuses occupied devices. LCSH is not yet implemented.

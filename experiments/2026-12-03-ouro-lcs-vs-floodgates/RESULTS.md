@@ -21,3 +21,15 @@ Raw logs: `/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/roun
 `MATRIX_OURO_2K.csv` currently contains only AR measurements, not the final requested methods. LCS, both LCSH checkpoints, fixed/cost, DET=1 parity and kernel profiles are NOT RUN. Gate 2 and Gate 3 are pending.
 
 Official decode excludes the final ahead drain; fully-drained E2E includes it. Raw per-repeat input/output IDs, full fixture/template metadata, timings and cycles remain on A10.
+
+## Round 2 status (not a Gate 2 pass)
+
+Native LCS candidate: `505e5769c4e464515ef8a966641b1391ba45db65`.
+It contains private verification/branch tails, early pivot and proposal archives,
+accepted-prefix commit, joint MQ attention and full-cycle graph scheduling.
+CPU state-machine oracle tests passed (100 randomized cases / 620 rows), and
+all seven attention variants plus store/commit compiled offline for A100.
+GPU execution is **NOT RUN**: A10 is occupied by an unrelated eight-GPU Raven
+training job. Real-model DET0/DET1 parity, profile and speed remain unverified.
+LCSH and its two checkpoints/fixed/cost variants have not been implemented;
+Phase 3 is held behind Gate 2. The full requested matrix is incomplete.

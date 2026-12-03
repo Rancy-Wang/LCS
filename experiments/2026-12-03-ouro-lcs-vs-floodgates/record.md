@@ -36,11 +36,11 @@
 - Important semantics: BatchEngine plain/fixed runs one cycle ahead; official t_decode excludes final drain. Outer wall measurement must include it. Fast AR attention uses FP32 probabilities; multi-query attention uses BF16 probabilities. DET=1 uses M-invariant matmul and absolute cache tiling. Shallow decoupling reads a distinct KV source (KV0) only for draft; cannot alias it to verifier KV.
 - Standalone metrics are reference only: its host loop may overshoot per-row token budgets and its acceptance denominator is sequentially visited proposals. New metrics must explicitly count computationally verified proposals and clipped outputs.
 
-## Round 1/10 — started
+## Round 1/10 — completed, Gate 1 PASS
 - Candidate: namespace/provenance-only engine import plus independent AR benchmark/gate harness.
 - Hypothesis: identical code + identical execution path matches native Floodgates tokens and throughput; BatchEngine B=1 must be measured against Engine rather than assumed.
-- Gates: Gate 1 pending; Gate 2/3 and final matrix NOT RUN.
-- Commands/SHAs/results: pending implementation and validation.
+- Initial gate state: Gate 1 pending; Gate 2/3 and final matrix NOT RUN. See conclusion below.
+- Commands/SHAs/results follow below.
 - Local validation: AST parse all new Python; compare all 7 imported engine/model ASTs after namespace normalization: PASS, exit 0. `python3 benchmarks/bench_ouro_2k.py --help`: exit 0. `git diff --check`: exit 0.
 - Benchmark convention: EXACT1=1 explicitly sets fg.EXACT_ROUND=1 for both packages (upstream does not consume this environment variable). Source import is otherwise behavior-identical.
 - A10 environment confirmed: torch 2.14.1+cu130, triton 3.8.0. LoopCache reference HEAD e8bb649c260dce7ece85958ce1288b131596c74e; existing untracked bytecode/build/egg-info observed and preserved.
@@ -60,3 +60,12 @@
 - Design: private verifier tails and speculative branch tails; committed contiguous cache changes only via accepted-prefix commit. Shared prefix scanned once for common-depth queries; shallow draft KV0 is a separate source explicitly loaded in the same traversal. Absolute tiling and DET GEMM preserve DET1 target arithmetic. Fused GEMM/prep and RoPE, full-cycle graph, pipelined ahead. Early root/pivot reset invalidates branch slots; retained guesses are reverified from embeddings.
 - Success criteria: DET1 strict greedy parity for 128 outputs at all five B; DET0 parity or first-difference numerical diagnosis against DET1, KV/mask/rollback tests, cycle and kernel timing relative to paired plain. No Phase 3 before Gate 2.
 - Validation: local syntax; Git-only sync; empty GPU6 preflight; per-B workers with paired AR, warmup + >=2 repeats, outputs/logs under round-2, source SHA and exit status recorded. Profile is diagnostic and separate from throughput timing.
+
+- Candidate SHA (local/origin/A10): 505e5769c4e464515ef8a966641b1391ba45db65. Syntax AST parse: exit 0; staged diff check: exit 0; Git push/pull: exit 0, clean test worktrees.
+- CPU state-machine validation: actual LCSEngine._cycle extracted with ast and executed with synthetic independent autoregressive oracle / noisy draft logits, 100 randomized cases over B=1/2/4/8/16 (620 rows), generation budgets 1..128. Exact outputs/lengths, bounded commit counts, and inert ahead replay after completion: PASS, exit 0. Raw log: /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-2/cpu-state-machine.log. This does NOT prove real-model/GPU correctness.
+- Offline Triton compilation: CUDA_VISIBLE_DEVICES='' and explicit GPUTarget('cuda',80,32), no CUDA device initialization/execution. All 7 (ut, shallow) MQ variants plus store_tail and commit compiled to A100 code: PASS, exit 0. Shared memory 36864 bytes common / 57344 bytes shallow (DET config). Raw log: round-2/offline-compile.log under the same absolute task log root. This is compilation only, not a kernel correctness or performance result.
+- GPU preflight BLOCKED: another chat's full 8-GPU Raven training started after Gate 1. GPU6 ~16133 MiB, all eight A10 GPUs occupied; training workers include 3030061..3030068 and target workers 3030494..3030513. No process was stopped or changed. Saved snapshot: /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-2/preflight-blocked.txt.
+- GPU attention/mask/commit test NOT RUN; DET0/DET1 full-model parity NOT RUN; CUDA Event/kernel profile NOT RUN. Gate 2 remains pending. No Phase 3/LCSH implementation or final full matrix is claimed.
+- GPU commands ready after a fresh 0 MiB preflight (same Python/compat environment): `CUDA_VISIBLE_DEVICES=6 PYTHONDONTWRITEBYTECODE=1 <python> benchmarks/check_lcs_attention.py`; then `<python> benchmarks/bench_lcs.py --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-2 --profile`. Preserve logs and record exit codes. Do not use GPU6 until it is actually free.
+- User asked asynchronously whether to wait for A10 or authorize A11>A12>A13 with a new same-card baseline; no answer received at this record update. Default remains the explicitly requested A10. No automatic GPU watcher/job has been launched while blocked.
+- Budget: round 1 complete; round 2 candidate implemented, CPU/offline checks passed, GPU validation pending. Resume this same round for unchanged-candidate GPU tests; do not reset the count. Total entered 2/10.
