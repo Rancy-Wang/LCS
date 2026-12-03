@@ -65,7 +65,7 @@ def test_actual_cycle_randomized():
     for seed in range(50):
         torch.manual_seed(seed);B=[1,2,4,8,16][seed%5];W=8
         budget=1+seed%31
-        e=SimpleNamespace(B=B,dev='cpu',head_cap=4)
+        e=SimpleNamespace(B=B,dev='cpu',head_cap=4,trace_cycles=True,cycle_debug={})
         e.cols=torch.arange(W);e.edges=e.cols[:-1];e.rows=torch.arange(B)
         e.tokens=torch.zeros(B,W,dtype=torch.long);e.tokens[:,0]=torch.arange(B)+2
         e.head_width=torch.ones(B,dtype=torch.long);e.width=e.head_width.clone()
@@ -109,6 +109,10 @@ def test_actual_cycle_randomized():
             N=valid_buckets[cycle%len(valid_buckets)] if seed%2 else 8*B
             before=e.Lc.clone();ns['_cycle'](e,N,seed%2==0)
             assert torch.equal(e.Lc,before+e.res[:,0])
+            tr=e.cycle_debug[N]['transitions']
+            assert len(tr)==4 and tr[2]['pred'].shape==(B,1)
+            assert torch.equal(tr[2]['base'],tr[1]['base']) and torch.equal(tr[2]['pivot'],tr[1]['pivot'])
+            assert torch.equal(tr[2]['chain_length'],tr[1]['chain_length']+1), 'ut2 reset chain'
             for b in range(B):outs[b]+=e.res[b,1:1+int(e.res[b,0])].tolist()
             if not e.remaining.any():break
         assert outs==expected,(seed,outs,expected)

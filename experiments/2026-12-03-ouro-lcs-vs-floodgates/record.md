@@ -173,3 +173,4 @@
 4. Success: all CPU tests, GPU tests; B1/B4 DET1 parity and required acceptance-quality thresholds, followed by full Gate3 and Phase4 only on success.
 5. Risks: diagnostic fixtures must match production state; no suppression of exceptions, parity, gamma, poison or numerical checks. Remaining rounds9–10 only.
 6. Validation: same CPU command; A13 GPU5 guarded unit worker and quick `bench_matrix.py gate3 --batches 1,4 --dets 1 --methods lcs-plain,lcsh-dflash-fixed,lcsh-dspark-fixed --cycle-trace --quality-gate`; independent processes/warmup/2repeats and first10cycle trace. Logs a13-round-8-gpu5.
+- Round8 local CPU validation exit0:5passed/1.34s, including trace-enabled actual cycle assertions thatut2 preserves base/pivot and increments chain length; rejected suffix and wrong-ancestor rejection tested. AST/diff checks exit0. Round7 source snapshot1074797; round8 changes only CPU diagnostic fixture/assertions. GPU/quick quality validation next.
