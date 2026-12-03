@@ -183,7 +183,10 @@ def worker(args):
     def one_cycle():
         if mode == 'cost':
             eng.run(('draft',args.batch)); eng.run(('pol',args.batch,'rag'))
-            ci = int(eng.choice.item())
+            # Match run_wave's pinned asynchronous policy readback. A direct
+            # GPU .item() here adds a different synchronization path to profiles.
+            eng.hchoice.copy_(eng.choice, non_blocking=True); eng.evc.record()
+            eng.evc.synchronize(); ci = int(eng.hchoice[0])
             key = ('ver',args.batch,eng.bucket_list(args.batch)[ci][0],'rag')
             eng.run(key)
             return key

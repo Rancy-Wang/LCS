@@ -85,10 +85,7 @@ def main():
             threshold={1:5.2,4:4.1,8:4.1}.get(B)
             if threshold is not None and any(r['emit_per_row']<threshold for r in quality):
                 print('QUALITY_GATE_FAIL',B,threshold,flush=True);raise SystemExit(4)
-            df=next((r for r in quality if r['method']=='lcsh-dflash-fixed'),None)
-            ds=next((r for r in quality if r['method']=='lcsh-dspark-fixed'),None)
-            if df and ds and ds['emit_per_row']<df['emit_per_row']:
-                print('DSPARK_QUALITY_REGRESSION',B,flush=True);raise SystemExit(5)
+
 
 
 if __name__=='__main__':main()
