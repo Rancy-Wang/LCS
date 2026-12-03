@@ -78,3 +78,14 @@
 - Shared clean test HEAD 63adabdc6713eb4700bf2f35eaff1db11a191d06; Floodgates reference commit and fixture SHA match immutable constraints. Model and Python paths visible. Existing compat CUDA environment reused.
 - Raw preflight: /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a12-round-2/preflight.txt.
 - Same unchanged round-2 code candidate: GPU attention test, then `benchmarks/bench_lcs.py --gpu 0 --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a12-round-2 --profile`. Every worker checks GPU0 before/after. A10 Gate 1 stays archived; final speedups will use A12 same-card paired baselines only.
+
+## Round 2/10 conclusion — GPU launch failure
+- A12 attention check exit 1: shallow _split runtime compilation requests 188416 shared bytes, exceeding A100 166912. Common variant 102400 bytes. GPU0 returned to 0 MiB. Evidence: a12-round-2/attention-status.txt, compile-diagnosis.txt, ir-diagnosis.txt under absolute log root above. Runtime target sm80 and BF16 IR confirmed. Offline compilation resource counts did not predict runtime specialization; no GPU correctness claim.
+
+## Round 3/10 — shared-memory launch repair
+1. Purpose: make shallow KV0 MQ variants launch within A100 shared-memory limits.
+2. Steps: reduce shallow variant pipeline stages to 1, rerun independent attention/commit check then unchanged paired Gate 2 matrix/profile.
+3. Scope: lcs/engines/lcs_attention.py launch configuration only, plus this record.
+4. Success: all 63 mask cases, exact DET verifier and accepted-only commit pass; then full model DET1/DET0 checks and profile.
+5. Risks: pipeline depth can affect performance; no block shape or arithmetic change planned. Profile before further optimization.
+6. Validation: local syntax/diff; Git test push/A12 pull; GPU0 pre/post 0 MiB; attention check and bench_lcs.py --gpu 0 --profile, >=2 repeats, logs a12-round-3. Round budget now 3/10; no Phase 3 before Gate 2.

@@ -151,7 +151,7 @@ class LCSAttention:
         out=torch.empty(N,H,D,device=q.device,dtype=q.dtype)
         _split[(H,self.splits,B)](q,kc,vc,k0,v0,vk,vv,vk0,vv0,sk,sv,lens,width,base,start,
             op,mp,lp,B,H,D,self.tmax,W,R,ut,shallow,self.ch,self.bt,self.splits,D**-.5,
-            num_warps=self.nw,num_stages=self.ns)
+            num_warps=self.nw,num_stages=1 if shallow else self.ns)
         _combine_kernel[(H,N)](op,mp,lp,out,op.stride(0),op.stride(1),op.stride(2),mp.stride(0),mp.stride(1),
             out.stride(1),out.stride(0),NS=self.splits,NSP=triton.next_power_of_2(self.splits),D=D,num_warps=4)
         return out.reshape(N,H*D)
