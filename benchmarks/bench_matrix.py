@@ -1,5 +1,6 @@
 """Same-card isolated Gate3 / final matrix; paired parity and raw idle evidence."""
 import argparse
+import csv
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import time
 from bench_ouro_2k import ROOT, dump, first_difference, git_state, gpu_snapshot, idle_ok
+from gpu_guard import run_monitored
 
 HYBRIDS=['lcsh-dflash-fixed','lcsh-dflash-cost','lcsh-dspark-fixed','lcsh-dspark-cost']
 METRICS=['official_decode_tok_s','fully_drained_e2e_tok_s','t_prefill','t_decode',
@@ -31,6 +33,10 @@ def main():
     p.add_argument('--quality-gate',action='store_true')
     a=p.parse_args();assert a.repeats>=2
     state=git_state(ROOT);assert state['branch']=='test' and not state['status'],state
+    if a.output.resolve().is_relative_to(ROOT.resolve()):
+        p.error('Raw benchmark output must be outside the Git checkout')
+    if a.output.exists() and any(a.output.iterdir()):
+        p.error('Output directory is not empty; preserve it and use a fresh path for the affected batch/card')
     a.output.mkdir(parents=True,exist_ok=True)
     methods=(['lcs-plain']+HYBRIDS if a.phase=='gate3' else ['fg-plain','fg-fixed','fg-cost','lcs-plain','lcs']+HYBRIDS)
     if a.methods:methods=a.methods.split(',')
@@ -52,16 +58,22 @@ def main():
             e=dict(name=name,before=before,command=cmd);ledger.append(e)
             dump(a.output/'launcher.json',dict(git=state,entries=ledger))
             print('START',name,flush=True)
+            def started(pid):
+                e['pid']=pid
+                dump(a.output/'launcher.json',dict(git=state,entries=ledger))
             with dest.with_suffix('.log').open('w') as log:
-                proc=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1'))
-            e['returncode']=proc.returncode
+                # The worker sets sys.dont_write_bytecode before importing any
+                # reference package. Never terminate a PID returned by NVML.
+                outcome=run_monitored(cmd,log,a.gpu,on_start=started)
+            e.update(outcome)
             for _ in range(15):
                 after=gpu_snapshot(a.gpu)
                 if idle_ok(after,a.idle_memory_mib):break
                 time.sleep(1)
             e['after']=after;dump(a.output/'launcher.json',dict(git=state,entries=ledger))
-            print('END',name,proc.returncode,after['memory_used_mib'],flush=True)
-            if proc.returncode or not idle_ok(after,a.idle_memory_mib):raise SystemExit(proc.returncode or 2)
+            print('END',name,e['returncode'],after['memory_used_mib'],flush=True)
+            if e['returncode'] or e['external'] or e['monitor_error'] or not idle_ok(after,a.idle_memory_mib):
+                raise SystemExit(e['returncode'] or 2)
             cells[method]=json.loads(dest.read_text())
         for method,cell in cells.items():
             ref=cells.get('fg-plain' if method.startswith('fg-') else 'lcs-plain')
@@ -69,6 +81,7 @@ def main():
             diff=first_difference(cell['repeats'][0]['outs'],ref['repeats'][0]['outs'])
             row=dict(method=method,B=B,DET=det,status='complete',parity=diff is None,first_difference=diff,
                      raw=str(a.output/f'{method}-b{B}-det{det}.json'),graph_ms=cell.get('graph_ms'))
+            row.update(host=before['host'],gpu=a.gpu,uuid=a.uuid,git=cell['git']['head'])
             for k in METRICS:
                 values=[r[k] for r in cell['repeats'] if r.get(k) is not None]
                 row[k]=statistics.median(values) if values else None
@@ -79,6 +92,15 @@ def main():
             rows.append(row)
             print(json.dumps(row),flush=True)
         dump(a.output/'matrix-summary.json',dict(git=state,uuid=a.uuid,rows=rows))
+        fields=['method','B','DET','status','host','gpu','uuid','git','parity',*METRICS,
+                'speedup','graph_ms','first_difference','raw']
+        with (a.output/'MATRIX_OURO_2K.csv').open('w',newline='') as f:
+            writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader()
+            for row in rows:
+                record={k:row.get(k) for k in fields}
+                if record['first_difference'] is not None:
+                    record['first_difference']=json.dumps(record['first_difference'])
+                writer.writerow(record)
         if det==1 and any(r.get('parity') is False for r in rows):raise SystemExit(3)
         if a.quality_gate and det==1:
             quality=[r for r in rows if r['B']==B and r['DET']==det and r['method'].startswith('lcsh-')]

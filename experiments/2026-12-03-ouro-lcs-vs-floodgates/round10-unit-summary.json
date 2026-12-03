@@ -1,0 +1,207 @@
+{
+  "ledger": {
+    "git": {
+      "head": "2d4da0908f2a05199f69fa535552abec989cb65b",
+      "branch": "test",
+      "status": "",
+      "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+    },
+    "entries": [
+      {
+        "command": [
+          "/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python",
+          "benchmarks/check_rope_store.py",
+          "--gpu",
+          "5",
+          "--output",
+          "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-10-unit/rope-store-attempt1.json"
+        ],
+        "before": {
+          "time": 1796313779.7828867,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 18, 56.15 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "external": [],
+        "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-10-unit/rope-store-attempt1.json",
+        "pid": 800003,
+        "returncode": 0,
+        "after": {
+          "time": 1796313816.4666233,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1140 MHz, 18, 62.14 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    ]
+  },
+  "result": {
+    "checks": 236,
+    "records": [
+      {
+        "B": 1,
+        "N": 8,
+        "ut": 0,
+        "baseline_ms": 0.004544000141322613,
+        "fused_ms": 0.002655999967828393,
+        "speedup": 1.710843447425902
+      },
+      {
+        "B": 1,
+        "N": 8,
+        "ut": 3,
+        "baseline_ms": 0.005408000200986862,
+        "fused_ms": 0.0027199999894946814,
+        "speedup": 1.9882353756889368
+      },
+      {
+        "B": 1,
+        "N": 7,
+        "ut": 0,
+        "baseline_ms": 0.004480000119656324,
+        "fused_ms": 0.002687999978661537,
+        "speedup": 1.6666667244123625
+      },
+      {
+        "B": 1,
+        "N": 7,
+        "ut": 3,
+        "baseline_ms": 0.005439999978989363,
+        "fused_ms": 0.0027520000003278255,
+        "speedup": 1.9767441781763573
+      },
+      {
+        "B": 2,
+        "N": 16,
+        "ut": 0,
+        "baseline_ms": 0.004800000227987766,
+        "fused_ms": 0.0027840000111609697,
+        "speedup": 1.7241380060146243
+      },
+      {
+        "B": 2,
+        "N": 16,
+        "ut": 3,
+        "baseline_ms": 0.005696000065654516,
+        "fused_ms": 0.0029440000653266907,
+        "speedup": 1.934782588064393
+      },
+      {
+        "B": 2,
+        "N": 14,
+        "ut": 0,
+        "baseline_ms": 0.004736000206321478,
+        "fused_ms": 0.0027199999894946814,
+        "speedup": 1.7411765531665782
+      },
+      {
+        "B": 2,
+        "N": 14,
+        "ut": 3,
+        "baseline_ms": 0.005632000043988228,
+        "fused_ms": 0.0029120000544935465,
+        "speedup": 1.934065912978749
+      },
+      {
+        "B": 4,
+        "N": 32,
+        "ut": 0,
+        "baseline_ms": 0.004991999827325344,
+        "fused_ms": 0.002976000076159835,
+        "speedup": 1.6774192538889015
+      },
+      {
+        "B": 4,
+        "N": 32,
+        "ut": 3,
+        "baseline_ms": 0.005824000108987093,
+        "fused_ms": 0.0030400000978261232,
+        "speedup": 1.9157894478858022
+      },
+      {
+        "B": 4,
+        "N": 28,
+        "ut": 0,
+        "baseline_ms": 0.004991999827325344,
+        "fused_ms": 0.0029120000544935465,
+        "speedup": 1.7142856229079124
+      },
+      {
+        "B": 4,
+        "N": 28,
+        "ut": 3,
+        "baseline_ms": 0.005824000108987093,
+        "fused_ms": 0.0030400000978261232,
+        "speedup": 1.9157894478858022
+      },
+      {
+        "B": 8,
+        "N": 64,
+        "ut": 0,
+        "baseline_ms": 0.006016000173985958,
+        "fused_ms": 0.003456000005826354,
+        "speedup": 1.7407407881492436
+      },
+      {
+        "B": 8,
+        "N": 64,
+        "ut": 3,
+        "baseline_ms": 0.007199999876320362,
+        "fused_ms": 0.004064000211656094,
+        "speedup": 1.7716534206050985
+      },
+      {
+        "B": 8,
+        "N": 56,
+        "ut": 0,
+        "baseline_ms": 0.0055680000223219395,
+        "fused_ms": 0.003488000016659498,
+        "speedup": 1.5963302740045522
+      },
+      {
+        "B": 8,
+        "N": 56,
+        "ut": 3,
+        "baseline_ms": 0.007040000054985285,
+        "fused_ms": 0.004031999967992306,
+        "speedup": 1.7460317735296964
+      },
+      {
+        "B": 16,
+        "N": 128,
+        "ut": 0,
+        "baseline_ms": 0.0071680000983178616,
+        "fused_ms": 0.0046720001846551895,
+        "speedup": 1.5342465357472768
+      },
+      {
+        "B": 16,
+        "N": 128,
+        "ut": 3,
+        "baseline_ms": 0.008991999551653862,
+        "fused_ms": 0.004896000027656555,
+        "speedup": 1.8366012052409721
+      },
+      {
+        "B": 16,
+        "N": 112,
+        "ut": 0,
+        "baseline_ms": 0.006816000211983919,
+        "fused_ms": 0.004480000119656324,
+        "speedup": 1.5214285781105732
+      },
+      {
+        "B": 16,
+        "N": 112,
+        "ut": 3,
+        "baseline_ms": 0.008448000065982342,
+        "fused_ms": 0.0049600000493228436,
+        "speedup": 1.7032258028174196
+      }
+    ]
+  }
+}
