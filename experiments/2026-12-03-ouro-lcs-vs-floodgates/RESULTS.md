@@ -1,7 +1,8 @@
 # Current status: Gate2 passed; Gate3/full matrix incomplete
 
 Current candidate `cb8c593` (round9/10; implementation repair in `1074797`).
-Round9 CPU and complete GPU unit checks pass; full-model regression is running.
+Round9 CPU and complete GPU unit checks pass; full-model regression is blocked
+by repeated external GPU occupancy. No benchmark worker is currently running.
 The quick quality numbers below remain explicitly round8 evidence.
 All current quick results below use A13 GPU5, UUID
 `GPU-59f5ff86-90f7-34a8-f400-c047533e8548`. GPU3 and4 were occupied before
@@ -37,7 +38,8 @@ explicitly released that condition; it has been removed. Full round8 DET1 then
 passed all20 hybrid cells; DET0 B1/2/4/8 completed, but external GPU5 workloads
 blocked B16. See `gate3-round8-full-partial.json`; the contaminated B16 AR cell
 is excluded. GPU4/6 also had external jobs during migration checks, so valid
-round9 unit windows and the current full regression use GPU5. No cross-card
+round9 unit windows and partial full regression used GPU5. Subsequent GPU4 attempts were also
+interrupted by external jobs. No cross-card
 performance ratios are reported.
 
 Round9 skips MQ prefix/private-tail work for width=0 rows. All280 paired GPU
@@ -115,3 +117,18 @@ Gate2 completed on candidate0b7c696 with the user-requested A13GPU3 DET1 B1/8/16
 completion and unchanged-candidate A12 B2/4 evidence. See gate2-a13-summary.json,
 gate2-a12-archived.json and record.md. This archival correctness evidence is not
 used as the final same-card performance matrix.
+
+## Current resource blocker after the idle-card request
+
+A11 has no empty card. A13 GPU4/5/6 offer short idle windows but external jobs
+repeatedly enter during our workers, even after a62.5-second continuous idle
+observation. The runtime monitor terminated only this task's process groups;
+interrupted/contaminated cells are excluded. A10/A12 remain reserved. X5's
+occupied32GB RTX5090 cards cannot satisfy the specified80GB A100 matrix.
+
+Valid round9 partial full-model evidence: GPU5 B1 DET1 AR35.026, LCS108.748,
+Base fixed153.800tok/s, all strict parity, Base emit5.291667. GPU4 B16 DET1 AR
+281.293tok/s is a separate baseline-only cell. These are NOT a completed matrix
+and are never combined across cards. See `gate3-round9-partial.json` and
+`round9-resource-summary.json`. Stable exclusive test availability is needed
+for the remaining Gate3/Phase4 workers. Budget remains9/10; one code round left.

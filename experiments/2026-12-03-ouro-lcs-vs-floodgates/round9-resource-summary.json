@@ -1,0 +1,153 @@
+{
+  "time": 1796306438.7042415,
+  "events": [
+    {
+      "command": [
+        "/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python",
+        "benchmarks/bench_matrix.py",
+        "gate3",
+        "--gpu",
+        "5",
+        "--uuid",
+        "GPU-59f5ff86-90f7-34a8-f400-c047533e8548",
+        "--output",
+        "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/gate3-full",
+        "--methods",
+        "lcs-plain,lcs,lcsh-dflash-fixed,lcsh-dflash-cost,lcsh-dspark-fixed,lcsh-dspark-cost",
+        "--profile"
+      ],
+      "external": [
+        {
+          "time": 1796305549.3516562,
+          "pids": [
+            "531142"
+          ]
+        }
+      ],
+      "started": 1796305409.2558405,
+      "pid": 526993,
+      "returncode": -15,
+      "finished": 1796305549.3548005,
+      "after": {
+        "time": 1796305549.354806,
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 14979 MiB, 81920 MiB, 0 %, 1140 MHz, 19, 62.53 W",
+        "memory_used_mib": 14979,
+        "utilization": 0,
+        "selected_compute_apps": "530212\n531142"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/gate3-monitor.json"
+    },
+    {
+      "command": [
+        "/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python",
+        "benchmarks/bench_matrix.py",
+        "gate3",
+        "--gpu",
+        "4",
+        "--uuid",
+        "GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5",
+        "--output",
+        "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu4/gate3-full",
+        "--batches",
+        "16,8,4,2,1",
+        "--methods",
+        "lcs-plain,lcs,lcsh-dflash-fixed,lcsh-dflash-cost,lcsh-dspark-fixed,lcsh-dspark-cost",
+        "--profile"
+      ],
+      "external": [
+        {
+          "time": 1796305795.7848,
+          "pids": [
+            "537890"
+          ]
+        }
+      ],
+      "started": 1796305762.3664951,
+      "pid": 537422,
+      "returncode": -15,
+      "finished": 1796305795.7879872,
+      "after": {
+        "time": 1796305795.7879925,
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n4, GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5, NVIDIA A100-SXM4-80GB, 67901 MiB, 81920 MiB, 100 %, 1395 MHz, 42, 418.10 W",
+        "memory_used_mib": 67901,
+        "utilization": 100,
+        "selected_compute_apps": "537444\n537890"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu4/gate3-monitor.json"
+    },
+    {
+      "command": [
+        "/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python",
+        "benchmarks/bench_matrix.py",
+        "gate3",
+        "--gpu",
+        "4",
+        "--uuid",
+        "GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5",
+        "--output",
+        "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu4/gate3-retry",
+        "--batches",
+        "16,8,4,2,1",
+        "--methods",
+        "lcs-plain,lcs,lcsh-dflash-fixed,lcsh-dflash-cost,lcsh-dspark-fixed,lcsh-dspark-cost",
+        "--profile"
+      ],
+      "external": [
+        {
+          "time": 1796306322.0649877,
+          "pids": [
+            "557812"
+          ]
+        }
+      ],
+      "started": 1796306230.99394,
+      "pid": 555732,
+      "returncode": -15,
+      "finished": 1796306322.0694904,
+      "after": {
+        "time": 1796306322.0694964,
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n4, GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5, NVIDIA A100-SXM4-80GB, 68121 MiB, 81920 MiB, 100 %, 1410 MHz, 44, 110.64 W",
+        "memory_used_mib": 68121,
+        "utilization": 100,
+        "selected_compute_apps": "557190\n557812"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu4/gate3-retry-monitor.json"
+    }
+  ],
+  "watch_last": {
+    "time": 1796306175.5220106,
+    "rows": [
+      {
+        "gpu": 4,
+        "uuid": "GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5",
+        "memory": 4,
+        "util": 0,
+        "idle_s": 62.52432107925415
+      },
+      {
+        "gpu": 5,
+        "uuid": "GPU-59f5ff86-90f7-34a8-f400-c047533e8548",
+        "memory": 4,
+        "util": 0,
+        "idle_s": 31.28641366958618
+      },
+      {
+        "gpu": 6,
+        "uuid": "GPU-16632623-0b5c-85fd-e6c4-8b7be50f1906",
+        "memory": 4,
+        "util": 0,
+        "idle_s": 62.52432107925415
+      }
+    ],
+    "ready": {
+      "gpu": 4,
+      "uuid": "GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5",
+      "memory": 4,
+      "util": 0,
+      "idle_s": 62.52432107925415
+    }
+  },
+  "watch_samples": 40,
+  "current_gpu": "index, uuid, memory.used [MiB], utilization.gpu [%]\n0, GPU-03a166ed-4e5b-83d8-bdd6-658a9e6249b4, 59043 MiB, 67 %\n1, GPU-2fdfd4e0-0061-0667-2ca0-5ea499ad4e02, 58496 MiB, 64 %\n2, GPU-1264edf7-8c15-8b2e-b454-a4c38b2f1978, 60975 MiB, 100 %\n3, GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8, 58481 MiB, 0 %\n4, GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5, 4 MiB, 0 %\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, 4 MiB, 0 %\n6, GPU-16632623-0b5c-85fd-e6c4-8b7be50f1906, 73860 MiB, 100 %\n7, GPU-9fea3133-209f-8ce6-4d9b-b5a323f6318f, 62863 MiB, 0 %\n",
+  "task_workers": []
+}

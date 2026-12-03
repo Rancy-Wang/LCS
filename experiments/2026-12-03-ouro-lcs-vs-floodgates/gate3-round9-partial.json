@@ -1,0 +1,189 @@
+{
+  "rows": [
+    {
+      "method": "lcs-plain",
+      "B": 1,
+      "DET": 1,
+      "git": {
+        "head": "7f3d7e8eb99c5f299969ff394deca6d8c1015170",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/gate3-full/lcs-plain-b1-det1.json",
+      "status": "PARTIAL_GATE_ONLY",
+      "repeat_parity": true,
+      "parity": true,
+      "official_decode_tok_s": 35.025958067215,
+      "fully_drained_e2e_tok_s": 31.50476772414828,
+      "t_prefill": 0.408298303373158,
+      "t_decode": 3.6258822614327073,
+      "ms_per_cycle": 28.55025402702919,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "idle": {
+        "before": {
+          "time": 1796305409.3596435,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 19, 56.36 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "after": {
+          "time": 1796305450.0226576,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 78.20 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    },
+    {
+      "method": "lcs",
+      "B": 1,
+      "DET": 1,
+      "git": {
+        "head": "7f3d7e8eb99c5f299969ff394deca6d8c1015170",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/gate3-full/lcs-b1-det1.json",
+      "status": "PARTIAL_GATE_ONLY",
+      "repeat_parity": true,
+      "parity": true,
+      "official_decode_tok_s": 108.74759309204808,
+      "fully_drained_e2e_tok_s": 79.59563478810597,
+      "t_prefill": 0.4077525520697236,
+      "t_decode": 1.1678419392555952,
+      "ms_per_cycle": 32.44005386821098,
+      "emit_per_row": 3.5277777777777777,
+      "gamma_outer": 3.5277777777777777,
+      "avg_k_b": 2.8333333333333335,
+      "accept_rate": 0.8921568627450981,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 3.8333333333333335,
+      "idle": {
+        "before": {
+          "time": 1796305450.3027196,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 78.01 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "after": {
+          "time": 1796305481.47212,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.69 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 1,
+      "DET": 1,
+      "git": {
+        "head": "7f3d7e8eb99c5f299969ff394deca6d8c1015170",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/gate3-full/lcsh-dflash-fixed-b1-det1.json",
+      "status": "PARTIAL_GATE_ONLY",
+      "repeat_parity": true,
+      "parity": true,
+      "official_decode_tok_s": 153.7995919799948,
+      "fully_drained_e2e_tok_s": 101.26406494597907,
+      "t_prefill": 0.40972680039703846,
+      "t_decode": 0.8257499160245061,
+      "ms_per_cycle": 34.40624650102109,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.75,
+      "accept_rate": 0.6358024691358025,
+      "accept_head": 0.9682539682539683,
+      "accept_tail": 0.42424242424242425,
+      "reuse_rate": 0.9583333333333334,
+      "avg_verify_len": 7.75,
+      "idle": {
+        "before": {
+          "time": 1796305481.7478776,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 78.01 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "after": {
+          "time": 1796305515.1820662,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.36 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    },
+    {
+      "method": "lcs-plain",
+      "B": 16,
+      "DET": 1,
+      "git": {
+        "head": "7f3d7e8eb99c5f299969ff394deca6d8c1015170",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu4/gate3-retry/lcs-plain-b16-det1.json",
+      "status": "PARTIAL_GATE_ONLY",
+      "repeat_parity": true,
+      "parity": true,
+      "official_decode_tok_s": 281.2925692510047,
+      "fully_drained_e2e_tok_s": 165.32776886914704,
+      "t_prefill": 5.105921993032098,
+      "t_decode": 7.223795514553785,
+      "ms_per_cycle": 56.88027964215579,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "idle": {
+        "before": {
+          "time": 1796306231.1821525,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n4, GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 26, 58.52 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "after": {
+          "time": 1796306291.121254,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n4, GPU-ed8ecaa8-e2c4-e1a2-f2ab-31ea2406b5f5, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 35, 83.40 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    }
+  ],
+  "note": "GPU4 and GPU5 are separate partial correctness evidence; never combine their speedups."
+}
