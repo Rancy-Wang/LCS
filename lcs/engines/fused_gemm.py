@@ -1,5 +1,6 @@
 # Derived from MisakiTaro0414/floodgates@351b77a66f18b7e0bd1eee1c651e49345e34fe04.
-# Apache-2.0; local changes: package namespace floodgates -> lcs.
+# Apache-2.0; namespace lcs; optional ordinary residual norm and masked draft GEMM added.
+# Default target/AR arithmetic and unmasked GEMM launch remain unchanged.
 """Small-M (decode) GEMMs for engine.py in Triton: Y (T, N) = H (T, K) @ W (N, K)^T, bf16 in / fp32 accumulate / bf16 out,
 optionally with the gate/up SiLU epilogue (m = silu(g) * u), plus a 'prep' kernel that fuses the sandwich-norm elementwise
 chain of ouro_min.Layer between two matmuls:  x <- x + rms(r) * n_r  [; x <- rms(x) * n_s (the per-loop model norm)];
@@ -28,16 +29,19 @@ def _bf16r(v, EXACT: tl.constexpr):
 
 @triton.jit
 def _prep_kernel(X, R, NR, NS, NH, XO, HO, eps, K: tl.constexpr, HAS_RES: tl.constexpr, HAS_SNORM: tl.constexpr,
-                 EXACT: tl.constexpr):
+                 EXACT: tl.constexpr, NORM_RES: tl.constexpr = True):
     t = tl.program_id(0)
     rk = tl.arange(0, K)
     x = tl.load(X + t * K + rk).to(tl.float32)
     if HAS_RES:
         r = tl.load(R + t * K + rk).to(tl.float32)
-        inv = tl.rsqrt(tl.sum(r * r, 0) / K + eps)
-        rn = _bf16r(r * inv, EXACT)
-        nr = tl.load(NR + rk).to(tl.float32)
-        x = _bf16r(x + _bf16r(nr * rn, EXACT), 1)          # the residual stream is materialized in bf16 in every mode
+        if NORM_RES:
+            inv = tl.rsqrt(tl.sum(r * r, 0) / K + eps)
+            rn = _bf16r(r * inv, EXACT)
+            nr = tl.load(NR + rk).to(tl.float32)
+            x = _bf16r(x + _bf16r(nr * rn, EXACT), 1)
+        else:
+            x = _bf16r(x + r, 1)          # the residual stream is materialized in bf16 in every mode
     if HAS_SNORM:                                            # the per-loop model norm: an eager RMSNorm module in engine._target
         inv = tl.rsqrt(tl.sum(x * x, 0) / K + eps)
         xn = _bf16r(x * inv, 1)
@@ -76,6 +80,36 @@ def _gemm_kernel(H, W, W2, Y, N, K, T, swn, syt,
     tl.store(Y + rt[:, None] * syt + rn[None, :], out, mask=(rt[:, None] < T) & (rn[None, :] < N))
 
 
+@triton.jit
+def _masked_gemm_kernel(H, W, W2, Y, ACTIVE, GROUP: tl.constexpr, N, K, T, swn, syt,
+                 TP: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, SILU: tl.constexpr):
+    pid = tl.program_id(0)
+    rn = pid * BN + tl.arange(0, BN)
+    rt = tl.arange(0, TP)
+    active = tl.load(ACTIVE + rt // GROUP, rt < T, 0).to(tl.int1)
+    if tl.sum(active.to(tl.int32),0) > 0:
+        acc = tl.zeros([TP, BN], tl.float32)
+        acc2 = tl.zeros([TP, BN], tl.float32)
+        for k0 in range(0, K, BK):
+            rk = k0 + tl.arange(0, BK)
+            h = tl.load(H + rt[:, None] * K + rk[None, :], mask=active[:, None] & (rt[:, None] < T) & (rk[None, :] < K), other=0.0)
+            w = tl.load(W + rn[:, None] * swn + rk[None, :], mask=(rn[:, None] < N) & (rk[None, :] < K), other=0.0)
+            acc += tl.dot(h, tl.trans(w))
+            if SILU:
+                w2 = tl.load(W2 + rn[:, None] * swn + rk[None, :], mask=(rn[:, None] < N) & (rk[None, :] < K), other=0.0)
+                acc2 += tl.dot(h, tl.trans(w2))
+        if SILU:
+            g = acc.to(tl.bfloat16).to(tl.float32)
+            u = acc2.to(tl.bfloat16).to(tl.float32)
+            s = (g / (1.0 + tl.exp(-g))).to(tl.bfloat16).to(tl.float32)
+            out = (s * u).to(tl.bfloat16)
+        else:
+            out = acc.to(tl.bfloat16)
+        tl.store(Y + rt[:, None] * syt + rn[None, :], out, mask=(rt[:, None] < T) & (rn[None, :] < N))
+    else:
+        tl.store(Y + rt[:, None] * syt + rn[None, :], 0., mask=(rt[:, None] < T) & (rn[None, :] < N))
+
+
 # (BN, BK, num_warps) per (padded row count TP, N, K), from the L2-defeating benchmark below, per GPU family.
 # TP = 128 (T = 72) is slower than cuBLAS on both -> engine.py uses the compiled path there (MAX_T).
 CFG_A100 = {(16, 6144, 2048): (32, 128, 4), (16, 2048, 2048): (32, 512, 4), (16, 5632, 2048): (64, 128, 4), (16, 2048, 5632): (32, 512, 4),
@@ -88,22 +122,26 @@ EXACT_ROUND = 2          # rounding of the RMSNorm intermediates: 1 = bf16 (eage
                          # pre/post blocks of the original engine), 0 = plain round-trip (FMA-contracted)
 
 
-def prep(x, r, n_r, n_s, n_h, eps):
+def prep(x, r, n_r, n_s, n_h, eps, norm_residual=True):
     """x (T, K) bf16 (+ r (T, K) residual input normed by n_r) [+ step norm n_s] -> (x_new (T, K), h = rms(x_new) * n_h)."""
     T, K = x.shape
     xo, ho = torch.empty_like(x), torch.empty_like(x)
     _prep_kernel[(T,)](x, r if r is not None else x, n_r if n_r is not None else n_h, n_s if n_s is not None else n_h, n_h,
-                       xo, ho, eps, K=K, HAS_RES=r is not None, HAS_SNORM=n_s is not None, EXACT=EXACT_ROUND, num_warps=4)
+                       xo, ho, eps, K=K, HAS_RES=r is not None, HAS_SNORM=n_s is not None, EXACT=EXACT_ROUND, NORM_RES=norm_residual, num_warps=4)
     return xo, ho
 
 
-def gemm(h, W, silu=False, cfg=None):
+def gemm(h, W, silu=False, cfg=None, active=None, group=1):
     """h (T, K) bf16 contiguous, W (N, K) [SILU: W = cat(gate, up) rows, N = rows / 2] -> (T, N) bf16."""
     T, K = h.shape
     N = W.shape[0] // 2 if silu else W.shape[0]
     TP = max(16, triton.next_power_of_2(T))
     BN, BK, nw = cfg or CFG.get((TP, N, K), (32, 256, 4))
     y = torch.empty(T, N, device=h.device, dtype=h.dtype)
+    if active is not None:
+        _masked_gemm_kernel[(triton.cdiv(N, BN),)](h, W, W[N:] if silu else W, y, active, group,
+            N,K,T,W.stride(0),y.stride(0),TP=TP,BN=BN,BK=BK,SILU=silu,num_warps=nw,num_stages=1)
+        return y
     _gemm_kernel[(triton.cdiv(N, BN),)](h, W, W[N:] if silu else W, y, N, K, T, W.stride(0), y.stride(0),
                                         TP=TP, BN=BN, BK=BK, SILU=silu, num_warps=nw)
     return y

@@ -1,0 +1,49 @@
+{
+  "gate2": "PASS with disclosed DET0 ULP mismatches at B4/8/16; DET1 strict all B across unchanged-candidate validations",
+  "candidate": "0b7c696",
+  "host": "a13.mit.edu",
+  "gpu": 3,
+  "gpu_uuid": "GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8",
+  "rows": [
+    {
+      "B": 8,
+      "DET": 1,
+      "parity": true,
+      "first_difference": null,
+      "ar_tok_s": 190.98721852456265,
+      "lcs_tok_s": 353.0974412650036,
+      "ar_cycle_ms": 41.88761983330794,
+      "lcs_cycle_ms": 61.2211213149923
+    },
+    {
+      "B": 16,
+      "DET": 1,
+      "parity": true,
+      "first_difference": null,
+      "ar_tok_s": 281.35174436011727,
+      "lcs_tok_s": 438.4275029730445,
+      "ar_cycle_ms": 56.86831642235593,
+      "lcs_cycle_ms": 98.61161193235758
+    },
+    {
+      "B": 1,
+      "DET": 1,
+      "parity": true,
+      "first_difference": null,
+      "ar_tok_s": 34.95817171617229,
+      "lcs_tok_s": 108.53083659965228,
+      "ar_cycle_ms": 28.605616402144975,
+      "lcs_cycle_ms": 32.50484310814903
+    },
+    {
+      "B": 1,
+      "DET": 0,
+      "parity": true,
+      "first_difference": null,
+      "ar_tok_s": 50.93663395143845,
+      "lcs_tok_s": 158.27695858210603,
+      "ar_cycle_ms": 19.63223563140537,
+      "lcs_cycle_ms": 21.68624203752827
+    }
+  ]
+}

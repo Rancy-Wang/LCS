@@ -7,7 +7,7 @@ import statistics
 import subprocess
 import sys
 import time
-from bench_ouro_2k import ROOT, command, dump, first_difference, git_state, gpu_snapshot
+from bench_ouro_2k import ROOT, command, dump, first_difference, git_state, gpu_snapshot, idle_ok
 
 
 def main():
@@ -15,6 +15,7 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--batches',default='1,2,4,8,16')
     p.add_argument('--gpu',type=int,default=6)
+    p.add_argument('--idle-memory-mib',type=int,default=0)
     p.add_argument('--repeats',type=int,default=2)
     p.add_argument('--profile',action='store_true')
     p.add_argument('--dets',default='1,0')
@@ -30,7 +31,7 @@ def main():
             for method in ['lcs-plain','lcs']:
                 name=f'{method}-b{B}-det{det}'
                 before=gpu_snapshot(a.gpu)
-                assert before['memory_used_mib']==0,before
+                assert idle_ok(before,a.idle_memory_mib),before
                 dest=a.output/(name+'.json')
                 cmd=[sys.executable,str(ROOT/'benchmarks/bench_ouro_2k.py'),'worker','--method',method,
                      '--batch',str(B),'--det',str(det),'--gpu',str(a.gpu),
@@ -46,11 +47,11 @@ def main():
                 entry['returncode']=proc.returncode
                 for _ in range(10):
                     after=gpu_snapshot(a.gpu)
-                    if after['memory_used_mib']==0:break
+                    if idle_ok(after,a.idle_memory_mib):break
                     time.sleep(1)
                 entry['after']=after;dump(a.output/'launcher.json',dict(git=state,entries=ledger))
                 print('END',name,proc.returncode,after['memory_used_mib'],flush=True)
-                if proc.returncode or after['memory_used_mib']:raise SystemExit(proc.returncode or 2)
+                if proc.returncode or not idle_ok(after,a.idle_memory_mib):raise SystemExit(proc.returncode or 2)
                 pair.append(json.loads(dest.read_text()))
             ar,lc=pair
             diff=first_difference(lc['repeats'][0]['outs'],ar['repeats'][0]['outs'])

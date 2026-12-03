@@ -35,8 +35,14 @@ def gpu_snapshot(gpu):
                 gpu=command('nvidia-smi', '-i', str(gpu),
                             '--query-gpu=index,uuid,name,memory.used,memory.total,utilization.gpu,clocks.sm,temperature.gpu,power.draw', '--format=csv'),
                 memory_used_mib=int(command('nvidia-smi', '-i', str(gpu), '--query-gpu=memory.used', '--format=csv,noheader,nounits')),
+                utilization=int(command('nvidia-smi', '-i', str(gpu), '--query-gpu=utilization.gpu', '--format=csv,noheader,nounits')),
+                selected_compute_apps=command('nvidia-smi', '-i', str(gpu), '--query-compute-apps=pid', '--format=csv,noheader,nounits'),
                 processes=command('nvidia-smi', '--query-compute-apps=gpu_uuid,pid,process_name,used_gpu_memory', '--format=csv'),
                 memory=command('free', '-h'), ports=command('ss', '-ltn'))
+
+
+def idle_ok(snapshot, limit=0):
+    return snapshot['memory_used_mib'] <= limit and snapshot['utilization'] == 0 and not snapshot['selected_compute_apps']
 
 
 def dump(path, data):
@@ -97,25 +103,49 @@ def worker(args):
     assert model.R == 4 and model.L == 48 and model.dtype == torch.bfloat16
     meta['model_config'] = model.c
     single = args.method == 'fg-single-plain'
+    hybrid = args.method.startswith('lcsh-')
+    mode = 'cost' if args.method.endswith('-cost') else 'fixed' if args.method.endswith('-fixed') or args.method == 'lcs' else 'plain'
     if single:
         assert args.batch == 1 and args.det == 0
         em = importlib.import_module(package + '.engines.engine')
         eng = em.Engine(model, tmax=args.tmax)
         eng.warmup(2048 + 128 + 32)
     else:
-        if args.method == 'lcs':
+        if hybrid:
+            from lcs.models.dflash import DFlashWeights
+            from lcs.engines.lcsh_engine import LCSHEngine
+            weights = DFlashWeights.load(args.dflash_base, 'dspark' if 'dspark' in args.method else 'dflash', args.dspark_checkpoint, model.device)
+            meta['drafter'] = weights.provenance
+            eng = LCSHEngine(model, weights, B=args.batch, tmax=args.tmax)
+        elif args.method == 'lcs':
             from lcs.engines.lcs_engine import LCSEngine
             eng = LCSEngine(model, B=args.batch, tmax=args.tmax)
+        elif args.method in ('fg-fixed','fg-cost'):
+            assert args.method != 'fg-cost' or args.batch > 1, 'Official B1 cost is reported N/A'
+            from floodgates.drafters.drafter import LoopFlowDrafter
+            root = Path(args.fg_root)/'runs/floodgates-Ouro-2.6B-Thinking'
+            a = json.loads((root/'args.json').read_text())
+            dr = LoopFlowDrafter(model, k=a['k'], rank=a['rank'], kappa=a['kappa'],
+                use_state=not a['no_state'], use_noise=not a['no_noise'], flowmap=a.get('flowmap',False),
+                shift=a.get('shift',False), feedback=a.get('feedback',False))
+            missing, unexpected = dr.load_state_dict(torch.load(root/'drafter.pt', map_location=model.device, weights_only=True), strict=False)
+            assert not unexpected and all(n.startswith('ouro.') or n=='draft_emb' for n in missing)
+            dr.eval().requires_grad_(False)
+            eng = engine_module.BatchEngine(model, dr, B=args.batch, tmax=args.tmax)
+            meta['drafter'] = dict(path=str(root), args=a)
         else:
             eng = engine_module.BatchEngine(model, B=args.batch, tmax=args.tmax)
         if args.diagnostics:
             original_lm = eng._lm
+            probes = {}
             def probe_lm(x):
                 result = original_lm(x)
                 eng.probe_logits = result
+                probes[x.shape[0]] = result
                 return result
             eng._lm = probe_lm
-        eng.prepare(args.batch, ['plain', 'fixed'] if args.method == 'lcs' else ['plain'], Lcal=2048)
+        eng.prepare(args.batch, ['plain',mode] if mode!='plain' else ['plain'], Lcal=2048)
+        meta['cost_model_ms'] = eng.cost
     meta['phase'] = 'prepared'
     dump(args.output, meta)
 
@@ -131,7 +161,7 @@ def worker(args):
             r = dict(outs=[out], t_decode=td, t_prefill=prefill_times[-1],
                      cycles=[[(0, 1, 0, 0.0)]] * (max_new - 1))
         else:
-            r = eng.run_wave(prompts, 'fixed' if args.method == 'lcs' else 'plain', max_new, lambda _: False)
+            r = eng.run_wave(prompts, mode, max_new, lambda _: False)
             torch.cuda.synchronize()
             wall = time.perf_counter() - start
         rows = [row for cycle in r['cycles'] for row in cycle]
@@ -147,7 +177,19 @@ def worker(args):
                  avg_verify_len=1 + verified / len(rows),
                  accepted_drafts=emitted - len(rows), verified_drafts=verified,
                  accept_rate=(emitted - len(rows)) / verified if verified else None)
+        r.update(r.get('hybrid_metrics',{}))
         return r
+
+    def one_cycle():
+        if mode == 'cost':
+            eng.run(('draft',args.batch)); eng.run(('pol',args.batch,'rag'))
+            ci = int(eng.choice.item())
+            key = ('ver',args.batch,eng.bucket_list(args.batch)[ci][0],'rag')
+            eng.run(key)
+            return key
+        keys = eng.keys_for(args.batch,mode)
+        for key in keys:eng.run(key)
+        return keys[-1]
 
     prefill_times = []
     if single:
@@ -172,15 +214,22 @@ def worker(args):
     meta['repeat_parity'] = all(r['outs'] == ref for r in meta['repeats'])
     if args.diagnostics:
         assert not single
-        key = ('lcs', args.batch) if args.method == 'lcs' else ('plain', args.batch)
         eng._max_new = 128
         ys = eng.prefill(prompts, list(range(args.batch))).tolist()
         outs = [[y] for y in ys]
         diagnostics = []
         for cycle in range(127):
-            eng.run(key)
+            key = one_cycle()
             results = eng._wait(eng._readback(args.batch), args.batch)
-            logits = eng.probe_logits.view(args.batch, -1, model.c['vocab_size'])
+            if hybrid:
+                logits = eng.get_logits(key)
+            elif mode=='cost':
+                widths=torch.tensor([r[1+eng.k1]+1 for r in results],device=eng.dev)
+                qs=widths.cumsum(0)-widths
+                ix=(qs[:,None]+torch.arange(eng.k1,device=eng.dev)[None]).clamp_max(key[2]-1)
+                logits=probes[key[2]][ix]
+            else:
+                logits = eng.probe_logits.view(args.batch, -1, model.c['vocab_size'])
             values, indices = logits.float().topk(8, dim=-1)
             values, indices = values.tolist(), indices.tolist()
             for b, row in enumerate(results):
@@ -198,13 +247,16 @@ def worker(args):
         meta['diagnostic_parity'] = True
     if args.profile:
         eng.prefill(prompts, list(range(args.batch)))
-        key = ('lcs', args.batch) if args.method == 'lcs' else ('plain', args.batch)
-        meta['graph_ms'] = eng._time(key, reps=5)
+        keys = eng.keys_for(args.batch,mode)
+        if mode=='cost':
+            meta['graph_ms'] = None
+        else:
+            meta['graph_ms'] = sum(eng._time(key, reps=5) for key in keys)
         eng.prefill(prompts, list(range(args.batch)))
         with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,
                                                 torch.profiler.ProfilerActivity.CUDA]) as prof:
             for _ in range(3):
-                eng.run(key)
+                one_cycle()
             torch.cuda.synchronize()
         trace = args.output.with_suffix('.trace.json')
         prof.export_chrome_trace(str(trace))
@@ -272,7 +324,7 @@ def launch(args):
         key = f'{method}-b{B}-det0'
         dest = args.output / (key + '.json')
         before = gpu_snapshot(args.gpu)
-        assert before['memory_used_mib'] == 0, before
+        assert idle_ok(before,args.idle_memory_mib), before
         cmd = [sys.executable, str(Path(__file__).resolve()), 'worker', '--method', method,
                '--batch', str(B), '--det', '0', '--gpu', str(args.gpu), '--model', args.model,
                '--fixture', args.fixture, '--fg-root', args.fg_root, '--tmax', str(args.tmax),
@@ -288,13 +340,13 @@ def launch(args):
         # CUDA process cleanup can be asynchronous with respect to exit.
         for _ in range(10):
             after = gpu_snapshot(args.gpu)
-            if after['memory_used_mib'] == 0:
+            if idle_ok(after,args.idle_memory_mib):
                 break
             time.sleep(1)
         entry['after'] = after
         dump(args.output / 'launcher.json', dict(git=state, entries=ledger))
         print(f'END {key} rc={proc.returncode} GPU={after["memory_used_mib"]} MiB', flush=True)
-        if proc.returncode or after['memory_used_mib']:
+        if proc.returncode or not idle_ok(after,args.idle_memory_mib):
             raise SystemExit(proc.returncode or 2)
     result = summary(args.output, batches, args.repeats)
     raise SystemExit(0 if result['gate1_pass'] else 3)
@@ -305,16 +357,20 @@ def main():
     p.add_argument('action', choices=['gate1', 'worker', 'summarize'])
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--gpu', type=int, default=6)
+    p.add_argument('--idle-memory-mib', type=int, default=0)
     p.add_argument('--batches', default='1,2,4,8,16')
     p.add_argument('--batch', type=int, default=1)
     p.add_argument('--det', type=int, choices=[0, 1], default=0)
-    p.add_argument('--method', choices=['fg-plain', 'lcs-plain', 'fg-single-plain', 'lcs'], default='lcs-plain')
+    p.add_argument('--method', choices=['fg-plain','fg-fixed','fg-cost','lcs-plain','fg-single-plain','lcs',
+        'lcsh-dflash-fixed','lcsh-dflash-cost','lcsh-dspark-fixed','lcsh-dspark-cost'], default='lcs-plain')
     p.add_argument('--repeats', type=int, default=2)
     p.add_argument('--profile', action='store_true')
     p.add_argument('--diagnostics', action='store_true')
     p.add_argument('--tmax', type=int, default=2304)
     p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
     p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')
+    p.add_argument('--dflash-base', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash')
+    p.add_argument('--dspark-checkpoint', default='/homes/ruoxi07/experiments/ouro-hybrid-dflash-20261202/checkpoints/B3b_DSparkMarkov/checkpoint.pt')
     p.add_argument('--fixture', default='/homes/ruoxi07/lcs-lcsh-20261202/e38/ouro-reference-fixture.json')
     args = p.parse_args()
     if args.action == 'worker':
