@@ -51,7 +51,7 @@ def test_reused_feature_matches_token_source():
     sources=[(a,torch.tensor([2]),torch.tensor([3]),a.float().unsqueeze(-1),torch.tensor([[1,1,0,0,0,0,0,0]],dtype=torch.bool)),
              (b,torch.tensor([2]),torch.tensor([4]),b.float().unsqueeze(-1),torch.tensor([[1,1,1,0,0,0,0,0]],dtype=torch.bool))]
     t,w,c,v=reuse_head(tokens,torch.tensor([8]),old,torch.ones(1,8,dtype=torch.bool),torch.tensor([2]),torch.tensor([99]),sources)
-    assert w.item()==4 and t[0,:3].tolist()==[99,100,101]
+    assert w.item()==3 and t[0,:3].tolist()==[99,100,101]
     assert torch.equal(c.squeeze(-1)[v],t.float()[v])
     assert not v[0,2]  # proposal exists but no fabricated feature for its last slot
 
@@ -86,10 +86,10 @@ def test_actual_cycle_randomized():
             if ut<3:
                 pred=torch.where((e.tokens+ut+seed)%5==0,(pred+1)%97,pred)
             if ut==0:
-                p=pred.gather(1,(width-1).clamp_min(0)[:,None]);sp=None
+                p=pred;sp=None
             else:
                 st=chain.gather(1,(spec_len-1)[:,None]).squeeze(1)
-                sp=st.float()[:,None];p=torch.cat((pred,oracle(st)[:,None]),1)
+                sp=st.float()[:,None];p=oracle(st)[:,None] if ut==2 else torch.cat((pred,oracle(st)[:,None]),1)
             return hidden,p,e.tokens.float().unsqueeze(-1),sp
         e._tick=tick
         outs=[[] for _ in range(B)];expected=[]
@@ -144,3 +144,20 @@ def test_strict_weight_shapes_and_markov_reference():
     try:DFlashWeights(c,bad,m,{}).validate()
     except AssertionError:pass
     else:raise AssertionError('missing weight accepted')
+
+
+def test_rejected_suffix_and_wrong_ancestor_never_become_head():
+    tokens=torch.tensor([[10,11,12,13,14,15,16,17]])
+    ctx=tokens.float().unsqueeze(-1);valid=torch.ones(1,8,dtype=torch.bool)
+    count=torch.tensor([2]);correction=torch.tensor([99]);width=torch.tensor([8])
+    t,w,c,v=reuse_head(tokens,width,ctx,valid,count,correction,[])
+    assert w.item()==1 and t[0,0]==99 and not v.any()
+    wrong=torch.tensor([[77,99,100,101,0,0,0,0]])
+    source=(wrong,torch.tensor([1]),torch.tensor([4]),wrong.float().unsqueeze(-1),valid)
+    t,w,c,v=reuse_head(tokens,width,ctx,valid,count,correction,[source])
+    assert w.item()==1 and not v.any(),'ancestor prefix mismatch was reused'
+    right=wrong.clone();right[:,0]=11
+    source=(right,torch.tensor([1]),torch.tensor([4]),right.float().unsqueeze(-1),valid)
+    t,w,c,v=reuse_head(tokens,width,ctx,valid,count,correction,[source])
+    assert w.item()==3 and t[0,:3].tolist()==[99,100,101]
+    assert torch.equal(c.squeeze(-1)[v],t.float()[v])

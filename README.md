@@ -36,12 +36,34 @@ active-row `emit_per_row` and outer-loop `gamma_outer = 127 / n_cycles`.
 See `experiments/2026-12-03-ouro-lcs-vs-floodgates/record.md` for the plan,
 10-round budget, gates, environment and evidence locations.
 
-## Native LCS candidate (Gate 2 pending)
+## Native LCS and LCSH
 
-`lcs.engines.lcs_engine.LCSEngine` implements Q_VER=4, Q_TOTAL=5 for ut>0,
-with private temporary KV and accepted-prefix publication. It is a candidate,
-not yet validated on the GPU. `benchmarks/check_lcs_attention.py` checks masks,
-poisoned rejected branches, exact DET verifier output and commit ownership.
-`benchmarks/bench_lcs.py --output <external-log-directory> --profile` runs paired
-DET=1/0 AR and LCS workers. Both require an actually idle GPU; the launcher
-refuses occupied devices. LCSH is not yet implemented.
+`LCSEngine` implements Q_VER=4, Q_TOTAL=5 for ut>0, private verification and
+piggyback KV, early pivots, archived proposals, and accepted-prefix publication.
+Gate 2 passes with DET=1 exactness; DET=0 BF16 boundary differences are recorded
+per cell, never presented as exact parity.
+
+`LCSHEngine` adds full five-layer DFlash tails (Q_VER=8, Q_TOTAL=9), with separate
+Base_10k and full DSpark backbone/head loading. Its fixed graph includes draft,
+verify and commit; cost mode calibrates packed token buckets at Lcal=2048 and
+uses the original BatchEngine scheduling pattern. DFlash uses fused ordinary
+residual/RMSNorm, masked Triton GEMM, QK norm/RoPE, dual-context attention, and
+accepted-only context KV. Gate 3 status is in the experiment record.
+
+Run CPU and GPU numerical/ownership checks before the full-model gate:
+
+```bash
+$LCS_PY benchmarks/check_hybrid.py --cpu
+$LCS_PY benchmarks/check_hybrid.py --gpu 5
+$LCS_PY benchmarks/bench_matrix.py gate3 --gpu 5 \
+  --uuid GPU-59f5ff86-90f7-34a8-f400-c047533e8548 \
+  --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-gate3 \
+  --profile
+```
+
+Use `bench_matrix.py final` with the same GPU/UUID/output arguments for the full
+paired matrix. Both launchers require warmup and at least two timed repeats.
+The authorized A13 Persistence Mode idle baseline is <=4 MiB, utilization 0%,
+and no selected-card compute processes, checked before/after every worker.
+GPU 3/4 became occupied before round6; GPU 5 is the authorized fallback. Never
+combine historical A10/A12/GPU3 measurements into GPU5 speedup ratios.

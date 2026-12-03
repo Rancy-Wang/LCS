@@ -27,6 +27,8 @@ def main():
     p.add_argument('--methods',default='')
     p.add_argument('--repeats',type=int,default=2)
     p.add_argument('--profile',action='store_true')
+    p.add_argument('--cycle-trace',action='store_true')
+    p.add_argument('--quality-gate',action='store_true')
     a=p.parse_args();assert a.repeats>=2
     state=git_state(ROOT);assert state['branch']=='test' and not state['status'],state
     a.output.mkdir(parents=True,exist_ok=True)
@@ -45,6 +47,7 @@ def main():
             cmd=[sys.executable,str(ROOT/'benchmarks/bench_ouro_2k.py'),'worker','--method',method,
                  '--batch',str(B),'--det',str(det),'--gpu',str(a.gpu),'--repeats',str(a.repeats),'--output',str(dest)]
             if det==0:cmd+=['--diagnostics']
+            if a.cycle_trace:cmd+=['--cycle-trace']
             if a.profile and det==0:cmd+=['--profile']
             e=dict(name=name,before=before,command=cmd);ledger.append(e)
             dump(a.output/'launcher.json',dict(git=state,entries=ledger))
@@ -77,6 +80,15 @@ def main():
             print(json.dumps(row),flush=True)
         dump(a.output/'matrix-summary.json',dict(git=state,uuid=a.uuid,rows=rows))
         if det==1 and any(r.get('parity') is False for r in rows):raise SystemExit(3)
+        if a.quality_gate and det==1:
+            quality=[r for r in rows if r['B']==B and r['DET']==det and r['method'].startswith('lcsh-')]
+            threshold={1:5.2,4:4.1,8:4.1}.get(B)
+            if threshold is not None and any(r['emit_per_row']<threshold for r in quality):
+                print('QUALITY_GATE_FAIL',B,threshold,flush=True);raise SystemExit(4)
+            df=next((r for r in quality if r['method']=='lcsh-dflash-fixed'),None)
+            ds=next((r for r in quality if r['method']=='lcsh-dspark-fixed'),None)
+            if df and ds and ds['emit_per_row']<df['emit_per_row']:
+                print('DSPARK_QUALITY_REGRESSION',B,flush=True);raise SystemExit(5)
 
 
 if __name__=='__main__':main()

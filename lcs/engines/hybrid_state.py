@@ -4,26 +4,36 @@ import torch
 
 def reuse_head(tokens, width, old_context, old_valid, count, correction, sources, cap=4):
     B,W=tokens.shape
-    desired=count[:,None]+torch.arange(W,device=tokens.device)[None]
-    ix=desired.clamp(0,W-1)
-    result=tokens.gather(1,ix)
-    available=desired<width[:,None]
-    context=old_context.gather(1,ix[:,:,None].expand(-1,-1,old_context.shape[-1]))
-    valid_context=old_valid.gather(1,ix)&available
-    for root_only in (False,True):
-        for source,base,length,ctx,ctx_valid in sources:
-            rel=desired-base[:,None]
-            valid=(rel>=0)&(rel<length[:,None])
-            if root_only:valid&=((base==count)&(source[:,0]==correction))[:,None]
-            rel=rel.clamp(0,W-1)
-            result=torch.where(valid,source.gather(1,rel),result)
-            context=torch.where(valid[:,:,None],ctx.gather(1,rel[:,:,None].expand(-1,-1,ctx.shape[-1])),context)
-            valid_context=torch.where(valid,ctx_valid.gather(1,rel),valid_context)
-            available|=valid
-    valid_context[:,0]&=result[:,0]==correction
+    cols=torch.arange(W,device=tokens.device)[None]
+    desired=count[:,None]+cols
+    # Rejected verifier suffixes have the wrong conditioning prefix. Start
+    # from the exact correction, never from tokens[count:] or their features.
+    result=torch.zeros_like(tokens);result[:,0]=correction
+    context=torch.zeros_like(old_context);valid_context=torch.zeros_like(old_valid)
+    available=torch.zeros_like(old_valid);available[:,0]=True
+    for source,base,length,ctx,ctx_valid in sources:
+        absolute=base[:,None]+cols
+        ancestor=(absolute<count[:,None])&(cols<length[:,None])
+        known=tokens.gather(1,absolute.clamp(0,W-1))
+        prefix_ok=((source==known)|~ancestor).all(-1)
+        root_index=count-base
+        root_ok=(root_index>=0)&(root_index<length)
+        root_ok&=source.gather(1,root_index.clamp(0,W-1)[:,None]).squeeze(1)==correction
+        legal=prefix_ok&root_ok
+        rel=desired-base[:,None]
+        valid=legal[:,None]&(rel>=0)&(rel<length[:,None])
+        rel=rel.clamp(0,W-1)
+        # Each later legal chain supersedes the complete earlier head. Mixing
+        # suffixes from different branch histories would reintroduce pollution.
+        selected=source.gather(1,rel)
+        selected_context=ctx.gather(1,rel[:,:,None].expand(-1,-1,ctx.shape[-1]))
+        result=torch.where(legal[:,None],selected,result)
+        context=torch.where(legal[:,None,None],selected_context,context)
+        valid_context=torch.where(legal[:,None],ctx_valid.gather(1,rel)&valid,valid_context)
+        available=torch.where(legal[:,None],valid,available)
     result[:,0]=correction
     next_width=(1+available[:,1:].long().cumprod(-1).sum(-1)).clamp_max(cap)
-    valid_context&=torch.arange(W,device=tokens.device)[None]<next_width[:,None]-1
+    valid_context&=cols<next_width[:,None]-1
     return result,next_width,context,valid_context
 
 

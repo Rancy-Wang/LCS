@@ -39,6 +39,7 @@ class LCSHEngine(BatchEngine):
         self.stats=torch.zeros(B,8,device=dev,dtype=torch.long)
         self.last_qs=torch.zeros(B,device=dev,dtype=torch.long)
         self.logits_by_N={}
+        self.trace_cycles=False;self.cycle_debug={}
         self.total_buckets=torch.arange(1,9,device=dev,dtype=torch.long)*B
         self.bucket_list(B)
 
@@ -142,12 +143,13 @@ class LCSHEngine(BatchEngine):
             dn=linear(linear(h2,w['gu'],silu=True),w['d']);res,nprev=x1,w['n4']
         xf,_=fg.prep(res,dn,nprev,self.o.norm.weight,self.o.norm.weight,self.eps)
         ix=(qs[:,None]+self.cols[None]).clamp_max(N-1)
-        if ut==0:
-            last=(qs+(width-1).clamp_min(0)).clamp_max(N-1)
-            pred=self._lm(xf[last].contiguous()).argmax(-1)[:,None]
+        if ut==2:
+            # Greedy LCSH only extends the spec chain at ut2, no refinement.
+            pred=self._lm(xf[N:].contiguous()).argmax(-1)[:,None]
         else:
             logits=self._lm(xf)
-            pred=torch.cat((logits[ix].argmax(-1),logits[N:].argmax(-1)[:,None]),1)
+            pred=logits[ix].argmax(-1)
+            if ut:pred=torch.cat((pred,logits[N:].argmax(-1)[:,None]),1)
             if ut==3:self.logits_by_N[N]=logits
         features=torch.cat(taps,-1) if ut==3 else None
         spec_features=(features[N:] if ut==3 else torch.cat([t[N:] for t in taps],-1)) if ut else None
@@ -164,6 +166,9 @@ class LCSHEngine(BatchEngine):
         row=(packed[:,None]>=(qs+width)[None]).long().sum(-1).clamp_max(B-1)
         col=(packed-qs[row]).clamp(0,W-1)
         tokens=self.tokens.clone();lens=self.Lc.clone()
+        trace=[]
+        if self.trace_cycles:
+            trace_head=self.head_width.clone();trace_valid=self.head_valid.clone()
         packed_pos=lens[row]+col
         hidden=self.o.embed_tokens(tokens[row,col])
         base=width.clone();start=torch.zeros_like(width);pivot=torch.full_like(width,-1)
@@ -171,13 +176,18 @@ class LCSHEngine(BatchEngine):
         context=torch.zeros_like(self.head_context);valid=torch.zeros_like(self.head_valid);archives=[]
         for ut in range(4):
             hidden,pred,features,spec_features=self._tick(N,ut,hidden,packed_pos,lens,width,qs,base,start,chain,spec_len)
-            if ut==0:chain[:,0]=pred[:,0]
+            if ut==0:
+                bad=(pred[:,:W-1]!=tokens[:,1:])&(self.edges[None]<width[:,None]-1)
+                j=torch.where(bad,self.edges[None],W).amin(-1);has=j<W-1
+                base=torch.where(has,j+1,width);pivot=torch.where(has,j,-1)
+                root_index=torch.where(has,j,(width-1).clamp_min(0))
+                chain[:,0]=pred.gather(1,root_index[:,None]).squeeze(1)
             else:
                 projected=self.df.project(spec_features.contiguous(),active,1)
                 context=context.scatter(1,(spec_len-1)[:,None,None].expand(-1,1,context.shape[-1]),projected[:,None])
                 valid=valid.scatter(1,(spec_len-1)[:,None],active[:,None])
-                chain=chain.scatter(1,spec_len[:,None],pred[:,W,None]);spec_len=spec_len+1
-                if ut<3:
+                chain=chain.scatter(1,spec_len[:,None],pred[:,0 if ut==2 else W,None]);spec_len=spec_len+1
+                if ut==1:
                     bad=(pred[:,:W-1]!=tokens[:,1:])&(self.edges[None]<width[:,None]-1)
                     j=torch.where(bad,self.edges[None],W).amin(-1);has=j<W-1
                     new_pivot=torch.where(has,j,-1)
@@ -188,6 +198,9 @@ class LCSHEngine(BatchEngine):
                     chain[:,0]=torch.where(reset,root,chain[:,0]);spec_len=torch.where(reset,1,spec_len)
                     valid=valid&~reset[:,None]
                     start=torch.where(reset,ut,start);base=torch.where(has,j+1,width);pivot=new_pivot
+            if self.trace_cycles:
+                trace.append(dict(ut=ut,base=base.clone(),pivot=pivot.clone(),start=start.clone(),
+                    chain=chain.clone(),chain_length=spec_len.clone(),pred=pred.clone()))
         bad=(pred[:,:W-1]!=tokens[:,1:])&(self.edges[None]<width[:,None]-1)
         reject=torch.where(bad,self.edges[None],W).amin(-1)
         count=torch.minimum(torch.minimum(reject+1,width),self.remaining)
@@ -208,4 +221,9 @@ class LCSHEngine(BatchEngine):
         self.head_valid.copy_(torch.where(active[:,None],next_valid,self.head_valid))
         self.y.copy_(torch.where(active,correction,self.y));self.Lc.copy_(lens+count);self.remaining.sub_(count)
         self.res[:,0].copy_(count);self.res[:,1:1+W].copy_(pred[:,:W])
+        if self.trace_cycles:
+            self.cycle_debug[N]=dict(input_tokens=tokens.clone(),lengths=lens.clone(),verify_width=width.clone(),
+                head_width=trace_head,head_context_valid=trace_valid,transitions=trace,count=count.clone(),
+                correction=correction.clone(),next_tokens=next_tokens.clone(),next_head_width=next_width.clone(),
+                next_context_valid=next_valid.clone())
         self.res[:,1+W].copy_(torch.where(active,(width-1).clamp_min(0),0));self.res[:,2+W].zero_()

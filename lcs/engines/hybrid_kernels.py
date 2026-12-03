@@ -11,6 +11,7 @@ import triton.language as tl
 from lcs.engines import fused_gemm as fg
 from lcs.engines.decode_attn import _combine_kernel
 from lcs.engines.lcs_attention import _commit
+from lcs.engines.engine_batch import mm as base_mm, GCFG
 from lcs.models.dflash import rms
 
 
@@ -49,7 +50,7 @@ def norm_rope(y,cos,sin,qn,kn,B,Q,H,D,eps,has_q=True,kout=None,vout=None):
 @triton.jit
 def _df_split(Q,KC,VC,HK,HV,NK,NV,LENS,HVALID,ACTIVE,OP,MP,LP,
               B:tl.constexpr,H:tl.constexpr,D:tl.constexpr,T:tl.constexpr,W:tl.constexpr,
-              CH:tl.constexpr,BT:tl.constexpr,NS:tl.constexpr):
+              CW:tl.constexpr,HS:tl.constexpr,CH:tl.constexpr,BT:tl.constexpr,NS:tl.constexpr):
     h,s,b=tl.program_id(0),tl.program_id(1),tl.program_id(2)
     rq,d=tl.arange(0,16),tl.arange(0,D)
     active=tl.load(ACTIVE+b)
@@ -72,14 +73,15 @@ def _df_split(Q,KC,VC,HK,HV,NK,NV,LENS,HVALID,ACTIVE,OP,MP,LP,
             acc=acc*alpha[:,None]+tl.dot(p.to(tl.bfloat16),v);m=nm
         if s==0:
             rn=tl.arange(0,16);noise=rn<W
-            head=(rn>=W)&(rn<2*W)
-            hv=tl.load(HVALID+b*W+rn-W,head,0)
+            head=(rn>=W)&(rn<W+CW)
+            hv=tl.load(HVALID+b*HS+rn-W,head,0)
             head=head&hv
             off=(b*H+h)*W*D
             k=tl.load(NK+off+rn[:,None]*D+d[None,:],noise[:,None],0)
             v=tl.load(NV+off+rn[:,None]*D+d[None,:],noise[:,None],0)
-            kh=tl.load(HK+off+(rn-W)[:,None]*D+d[None,:],head[:,None],0)
-            vh=tl.load(HV+off+(rn-W)[:,None]*D+d[None,:],head[:,None],0)
+            hoff=(b*H+h)*CW*D
+            kh=tl.load(HK+hoff+(rn-W)[:,None]*D+d[None,:],head[:,None],0)
+            vh=tl.load(HV+hoff+(rn-W)[:,None]*D+d[None,:],head[:,None],0)
             k=tl.where(head[:,None],kh,k);v=tl.where(head[:,None],vh,v)
             scores=tl.dot(q,tl.trans(k))*(D**-.5)
             scores=tl.where((noise|head)[None,:],scores,float('-inf'))
@@ -106,11 +108,29 @@ class DFlashAttention:
         B,H,D,W=self.B,self.H,self.D,self.W
         out=torch.empty(B*W,H,D,device=q.device,dtype=q.dtype)
         _df_split[(H,self.NS,B)](q,kc,vc,hk,hv,nk,nv,lens,valid,active,self.op,self.mp,self.lp,
-            B,H,D,self.T,W,256,64,self.NS,num_warps=4,num_stages=2)
+            B,H,D,self.T,W,hk.shape[2],valid.stride(0),256,64,self.NS,num_warps=4,num_stages=2)
         _combine_kernel[(H,B*W)](self.op,self.mp,self.lp,out,self.op.stride(0),self.op.stride(1),self.op.stride(2),
             self.mp.stride(0),self.mp.stride(1),out.stride(1),out.stride(0),NS=self.NS,
             NSP=triton.next_power_of_2(self.NS),D=D,num_warps=4)
         return out.reshape(B*W,H*D)
+
+
+@triton.jit
+def _greedy_confidence(X,IDS,CONF,V:tl.constexpr,P:tl.constexpr):
+    row=tl.program_id(0);col=tl.arange(0,P)
+    x=tl.load(X+row*V+col,col<V,float('-inf')).to(tl.float32)
+    peak=tl.max(x,0)
+    token=tl.min(tl.where(x==peak,col,2147483647),0)
+    total=tl.sum(tl.exp(x-peak),0)
+    tl.store(IDS+row,token);tl.store(CONF+row,1./total)
+
+
+def greedy_confidence(scores):
+    M,V=scores.shape
+    ids=torch.empty(M,device=scores.device,dtype=torch.long)
+    conf=torch.empty(M,device=scores.device,dtype=torch.float32)
+    _greedy_confidence[(M,)](scores,ids,conf,V,triton.next_power_of_2(V),num_warps=16)
+    return ids,conf
 
 
 class DFlashRuntime:
@@ -132,10 +152,14 @@ class DFlashRuntime:
                 qn=w[a+'q_norm.weight'],kn=w[a+'k_norm.weight'],n1=w[p+'input_layernorm.weight'],n2=w[p+'post_attention_layernorm.weight']))
 
     def mm(self,h,w,active,group,silu=False):
-        # All draft matmuls are graph-native. Masked kernel bypasses GEMM when
-        # no row needs a tail (including a full reusable head at the stop limit).
-        N=w.shape[0]//2 if silu else w.shape[0]
-        cfg=(128,64,8 if h.shape[0]>64 else 4) if N>=49152 else (64,128,8 if h.shape[0]>32 else 4)
+        # Preserve Floodgates' measured Triton/cuBLAS crossover. Large vocab,
+        # feature projections, and larger M use that dispatcher; inactive
+        # outputs remain private and are masked at attention/commit boundaries.
+        M,K=h.shape;N=w.shape[0]//2 if silu else w.shape[0]
+        if M>=32 or N>=49152 or K>=10240:
+            return base_mm(h,w,silu)
+        TP=max(16,triton.next_power_of_2(M))
+        cfg=GCFG.get((TP,N,K),(64,128,4))
         return fg.gemm(h,w,silu,cfg,active=active,group=group)
 
     def project(self,features,active,group):
@@ -169,27 +193,35 @@ class DFlashRuntime:
         res=self.o.embed_tokens(ids).reshape(B*W,-1);dn=None
         pos=lens[:,None]+cols
         cos,sin=self.o.rope(pos);cos,sin=cos.reshape(B*W,D),sin.reshape(B*W,D)
-        hv=head_valid&(cols<head_width[:,None]-1)&need[:,None]
+        C=3
+        known=head[:,:C].contiguous().view(B*C,-1)
+        known_cos=cos.view(B,W,D)[:,:C].contiguous().view(B*C,D)
+        known_sin=sin.view(B,W,D)[:,:C].contiguous().view(B*C,D)
+        hv=(head_valid[:,:C]&(cols[:,:C]<head_width[:,None]-1)&need[:,None]).contiguous()
         for i,w in enumerate(self.linear):
             xo,h=fg.prep(res,dn,None,None,w['n1'],self.eps,norm_residual=False)
             y=self.mm(h,w['qkv'],need,W)
             q,nk,nv=norm_rope(y,cos,sin,w['qn'],w['kn'],B,W,H,D,self.eps)
-            kv=self.mm(head.reshape(B*W,-1),w['kv'],need,W)
-            _,hk,hvv=norm_rope(kv,cos,sin,None,w['kn'],B,W,H,D,self.eps,False)
+            kv=self.mm(known,w['kv'],need,C)
+            _,hk,hvv=norm_rope(kv,known_cos,known_sin,None,w['kn'],B,C,H,D,self.eps,False)
             a=self.att(q,self.kc[i],self.vc[i],hk,hvv,nk,nv,lens,hv,need)
             res,h=fg.prep(xo,self.mm(a,w['o'],need,W),None,None,w['n2'],self.eps,norm_residual=False)
             dn=self.mm(self.mm(h,w['gu'],need,W,True),w['d'],need,W)
         hidden=fg.prep(res,dn,None,None,self.w['norm.weight'],self.eps,norm_residual=False)[1].view(B,W,-1)
         logits=self.mm(hidden[:,1:].contiguous().view(B*(W-1),-1),self.o.lm_head.weight,need,W-1).view(B,W-1,-1)
-        predictions=[];conf=[];previous=tokens[:,0];markov=self.bundle.markov
+        markov=self.bundle.markov
+        if markov is None:
+            pred,confidence=greedy_confidence(logits.reshape(B*(W-1),-1))
+            pred=pred.view(B,W-1);confidence=confidence.view(B,W-1)
+            return torch.where(cols[:,1:]<head_width[:,None],tokens[:,1:],pred),confidence,hidden
+        predictions=[];conf=[];previous=tokens[:,0]
         for j in range(W-1):
             scores=logits[:,j]
             if markov is not None:
                 pe=F.embedding(previous,markov['markov_w1.weight'])
                 gate=(self.mm(torch.cat((hidden[:,j+1],pe),-1),markov['gate_proj.weight'],need,1)+markov['gate_proj.bias']).sigmoid()
                 scores=scores+self.mm(gate*pe,markov['markov_w2.weight'],need,1)
-            pred=scores.argmax(-1)
-            confidence=scores.float().softmax(-1).amax(-1)
+            pred,confidence=greedy_confidence(scores.contiguous())
             previous=torch.where(j+1<head_width,tokens[:,j+1],pred)
             predictions.append(previous);conf.append(confidence)
         return torch.stack(predictions,1),torch.stack(conf,1),hidden

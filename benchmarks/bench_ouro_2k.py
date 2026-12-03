@@ -245,6 +245,25 @@ def worker(args):
         assert outs == ref, 'Non-pipelined diagnostic replay differs from timed output'
         meta['diagnostics'] = diagnostics
         meta['diagnostic_parity'] = True
+    if args.cycle_trace and hybrid:
+        assert not args.profile, 'Trace capture is diagnostic-only, never profile this graph'
+        eng.trace_cycles=True
+        eng.prefill(prompts,list(range(args.batch)))
+        for key in eng.keys_for(args.batch,mode):
+            del eng.graphs[key]
+            eng.capture(key)
+        eng.prefill(prompts,list(range(args.batch)))
+        def readable(x):
+            if isinstance(x,torch.Tensor):return x.tolist()
+            if isinstance(x,dict):return {k:readable(v) for k,v in x.items()}
+            if isinstance(x,list):return [readable(v) for v in x]
+            return x
+        trace=[]
+        for cycle in range(10):
+            key=one_cycle();torch.cuda.synchronize()
+            N=args.batch*8 if key[0]=='hybrid' else key[2]
+            trace.append(readable(eng.cycle_debug[N]))
+        meta['first_10_cycles']=trace
     if args.profile:
         eng.prefill(prompts, list(range(args.batch)))
         keys = eng.keys_for(args.batch,mode)
@@ -366,6 +385,7 @@ def main():
     p.add_argument('--repeats', type=int, default=2)
     p.add_argument('--profile', action='store_true')
     p.add_argument('--diagnostics', action='store_true')
+    p.add_argument('--cycle-trace', action='store_true')
     p.add_argument('--tmax', type=int, default=2304)
     p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
     p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')

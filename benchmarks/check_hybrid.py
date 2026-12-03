@@ -25,7 +25,7 @@ if a.cpu:
     raise SystemExit(0)
 from lcs.engines.lcs_attention import LCSAttention
 from lcs.engines.ragged_attention import RaggedLCSAttention
-from lcs.engines.hybrid_kernels import DFlashAttention,DFlashRuntime
+from lcs.engines.hybrid_kernels import DFlashAttention,DFlashRuntime,greedy_confidence
 from lcs.engines import fused_gemm as fg
 from lcs.models.ouro_min import rope_cos_sin
 fg.EXACT_ROUND=1
@@ -95,6 +95,12 @@ active=torch.tensor([1,0],device=dev,dtype=torch.bool);ww=rand(512,2048)
 y=fg.gemm(x,ww,active=active,group=8);ref=fg.gemm(x,ww)
 assert not y[8:].any() and torch.equal(y[:8],ref[:8])
 print('PASS ordinary residual and masked GEMM',flush=True)
+for M in [1,7,16,112]:
+ logits=rand(M,49152);logits[:,:2]=20  # exact tie, first ID must win
+ ids,conf=greedy_confidence(logits)
+ assert torch.equal(ids,logits.argmax(-1))
+ assert torch.allclose(conf,logits.float().softmax(-1).amax(-1),rtol=2e-5,atol=1e-7)
+print('PASS fused greedy/confidence and tie handling',flush=True)
 
 # Real checkpoint layers with a lightweight deterministic target readout.
 # Attention/MLP use all real 10k/full-tuned weights; the token embedding/readout

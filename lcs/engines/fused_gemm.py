@@ -140,7 +140,7 @@ def gemm(h, W, silu=False, cfg=None, active=None, group=1):
     y = torch.empty(T, N, device=h.device, dtype=h.dtype)
     if active is not None:
         _masked_gemm_kernel[(triton.cdiv(N, BN),)](h, W, W[N:] if silu else W, y, active, group,
-            N,K,T,W.stride(0),y.stride(0),TP=TP,BN=BN,BK=BK,SILU=silu,num_warps=nw,num_stages=1)
+            N,K,T,W.stride(0),y.stride(0),TP=TP,BN=BN,BK=BK,SILU=silu,num_warps=nw,num_stages=2)
         return y
     _gemm_kernel[(triton.cdiv(N, BN),)](h, W, W[N:] if silu else W, y, N, K, T, W.stride(0), y.stride(0),
                                         TP=TP, BN=BN, BK=BK, SILU=silu, num_warps=nw)
