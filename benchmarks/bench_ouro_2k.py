@@ -1,0 +1,274 @@
+"""Isolated, sequential, same-GPU benchmark workers; no GPU import in launcher."""
+import argparse
+import csv
+import hashlib
+import importlib
+import json
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+FG_SHA = '351b77a66f18b7e0bd1eee1c651e49345e34fe04'
+FIXTURE_SHA = '47df8be5bd52db10f68483980e22019a989fe32a9d260bc726e05ef790c0ec40'
+HISTORICAL = {1: 51.0, 2: 91.5, 4: 154.5, 8: 237.1, 16: 325.2}
+ENV = dict(SHARE='0', FP32P='1', FUSED='1', PIPE='1', PREFILL='eager',
+           PREFIX='0', GEMM='triton', EXACT1='1', CALIB='0', GEMM_TMAX='64')
+
+
+def command(*args, cwd=None):
+    return subprocess.check_output(args, cwd=cwd, text=True).strip()
+
+
+def git_state(root):
+    return dict(head=command('git', 'rev-parse', 'HEAD', cwd=root),
+                branch=command('git', 'branch', '--show-current', cwd=root),
+                status=command('git', 'status', '--porcelain', cwd=root),
+                remote=command('git', 'remote', '-v', cwd=root))
+
+
+def gpu_snapshot(gpu):
+    return dict(time=time.time(), host=command('hostname'),
+                gpu=command('nvidia-smi', '-i', str(gpu),
+                            '--query-gpu=index,uuid,name,memory.used,memory.total,utilization.gpu,clocks.sm,temperature.gpu,power.draw', '--format=csv'),
+                memory_used_mib=int(command('nvidia-smi', '-i', str(gpu), '--query-gpu=memory.used', '--format=csv,noheader,nounits')),
+                processes=command('nvidia-smi', '--query-compute-apps=gpu_uuid,pid,process_name,used_gpu_memory', '--format=csv'),
+                memory=command('free', '-h'), ports=command('ss', '-ltn'))
+
+
+def dump(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + '\n')
+
+
+def first_difference(a, b):
+    for row, (x, y) in enumerate(zip(a, b)):
+        for pos, (xx, yy) in enumerate(zip(x, y)):
+            if xx != yy:
+                return dict(row=row, output_position=pos, candidate=xx, reference=yy)
+        if len(x) != len(y):
+            return dict(row=row, lengths=[len(x), len(y)])
+    if len(a) != len(b):
+        return dict(batch_sizes=[len(a), len(b)])
+    return None
+
+
+def worker(args):
+    os.environ.update(ENV, DET=str(args.det))
+    os.environ['CUDA_VISIBLE_DEVICES'] = str(args.gpu)
+    # Keep shared references clean (including bytecode).
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT))
+    if args.method.startswith('fg-'):
+        sys.path.insert(0, args.fg_root)
+        package = 'floodgates'
+        assert git_state(args.fg_root)['head'] == FG_SHA
+    else:
+        package = 'lcs'
+    state = git_state(ROOT)
+    assert state['branch'] == 'test', state
+    assert not state['status'], state
+    raw = Path(args.fixture).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == FIXTURE_SHA
+    fixture = json.loads(raw)
+    ids = fixture['input_ids']['2048']
+    prompts = [ids[i % len(ids)] for i in range(args.batch)]
+    assert all(len(p) == 2048 for p in prompts)
+    import torch
+    import triton
+    torch.set_num_threads(1)
+    torch.set_grad_enabled(False)
+    fg = importlib.import_module(package + '.engines.fused_gemm')
+    fg.EXACT_ROUND = 1  # EXACT1 is a benchmark convention, not read by upstream.
+    model_module = importlib.import_module(package + '.models.ouro_min')
+    engine_module = importlib.import_module(package + '.engines.engine_batch')
+    meta = dict(method=args.method, B=args.batch, DET=args.det, git=state,
+                source_file=engine_module.__file__, model_file=model_module.__file__,
+                python=sys.executable, torch=torch.__version__, triton=triton.__version__,
+                env={k: os.environ[k] for k in (*ENV, 'DET', 'CUDA_VISIBLE_DEVICES')},
+                fixture_sha256=FIXTURE_SHA, fixture=fixture, prompts=prompts,
+                max_new_tokens=128, ignore_eos=True, greedy=True, tmax=args.tmax,
+                GPU=torch.cuda.get_device_name(), phase='loading', repeats=[])
+    dump(args.output, meta)
+    model = model_module.OuroMin(args.model)
+    assert model.R == 4 and model.L == 48 and model.dtype == torch.bfloat16
+    meta['model_config'] = model.c
+    single = args.method == 'fg-single-plain'
+    if single:
+        assert args.batch == 1 and args.det == 0
+        em = importlib.import_module(package + '.engines.engine')
+        eng = em.Engine(model, tmax=args.tmax)
+        eng.warmup(2048 + 128 + 32)
+    else:
+        eng = engine_module.BatchEngine(model, B=args.batch, tmax=args.tmax)
+        eng.prepare(args.batch, ['plain'], Lcal=2048)
+    meta['phase'] = 'prepared'
+    dump(args.output, meta)
+
+    def run(max_new):
+        torch.cuda.synchronize()
+        start = time.perf_counter()
+        if single:
+            out, td = eng.generate_plain(prompts[0], max_new, lambda _: False)
+            torch.cuda.synchronize()
+            wall = time.perf_counter() - start
+            # Engine has no separate prefill timing. Instrument only the prefill
+            # method (outside decode) below; preserve original decode loop.
+            r = dict(outs=[out], t_decode=td, t_prefill=prefill_times[-1],
+                     cycles=[[(0, 1, 0, 0.0)]] * (max_new - 1))
+        else:
+            r = eng.run_wave(prompts, 'plain', max_new, lambda _: False)
+            torch.cuda.synchronize()
+            wall = time.perf_counter() - start
+        rows = [row for cycle in r['cycles'] for row in cycle]
+        emitted = sum(row[1] for row in rows)
+        verified = sum(row[2] for row in rows)
+        ncycles = len(r['cycles'])
+        assert all(len(o) == max_new for o in r['outs'])
+        r.update(wall=wall, official_decode_tok_s=args.batch * (max_new - 1) / r['t_decode'],
+                 fully_drained_e2e_tok_s=args.batch * max_new / wall,
+                 ms_per_cycle=r['t_decode'] * 1000 / ncycles,
+                 gamma_outer=(max_new - 1) / ncycles,
+                 emit_per_row=emitted / len(rows), avg_k_b=verified / len(rows),
+                 avg_verify_len=1 + verified / len(rows),
+                 accepted_drafts=emitted - len(rows), verified_drafts=verified,
+                 accept_rate=(emitted - len(rows)) / verified if verified else None)
+        return r
+
+    prefill_times = []
+    if single:
+        original_prefill = eng.prefill
+        def timed_prefill(prompt):
+            torch.cuda.synchronize()
+            st = time.perf_counter()
+            y = original_prefill(prompt)
+            torch.cuda.synchronize()
+            prefill_times.append(time.perf_counter() - st)
+            return y
+        eng.prefill = timed_prefill
+    meta['warmup'] = run(16)
+    for repeat in range(args.repeats):
+        r = run(128)
+        meta['repeats'].append(r)
+        meta['phase'] = f'repeat-{repeat + 1}'
+        dump(args.output, meta)
+        print(json.dumps(dict(method=args.method, B=args.batch, DET=args.det, repeat=repeat,
+                              tok_s=r['official_decode_tok_s'], e2e=r['fully_drained_e2e_tok_s'])), flush=True)
+    ref = meta['repeats'][0]['outs']
+    meta['repeat_parity'] = all(r['outs'] == ref for r in meta['repeats'])
+    meta['phase'] = 'complete'
+    dump(args.output, meta)
+    assert meta['repeat_parity'], 'Within-cell repeated greedy output mismatch'
+
+
+def summary(output, batches, repeats):
+    cells = {}
+    for path in output.glob('*.json'):
+        d = json.loads(path.read_text())
+        if d.get('phase') == 'complete' and len(d.get('repeats', [])) >= repeats:
+            cells[d['method'], d['B'], d['DET']] = d
+    results = []
+    for B in batches:
+        fg = cells.get(('fg-plain', B, 0))
+        lc = cells.get(('lcs-plain', B, 0))
+        if not fg or not lc:
+            results.append(dict(B=B, status='NOT_RUN'))
+            continue
+        median = lambda d, field: statistics.median(r[field] for r in d['repeats'])
+        fg_t, lc_t = [median(d, 'official_decode_tok_s') for d in (fg, lc)]
+        diff = first_difference(lc['repeats'][0]['outs'], fg['repeats'][0]['outs'])
+        delta = lc_t / fg_t - 1
+        historical_delta = fg_t / HISTORICAL[B] - 1
+        results.append(dict(B=B, status='PASS' if diff is None and abs(delta) <= .02 else 'FAIL',
+                            parity=diff is None, first_difference=diff,
+                            fg_plain_tok_s=fg_t, lcs_plain_tok_s=lc_t,
+                            paired_deviation_pct=delta * 100,
+                            historical_reference=HISTORICAL[B], fg_historical_deviation_pct=historical_delta * 100,
+                            lcs_historical_deviation_pct=(lc_t / HISTORICAL[B] - 1) * 100,
+                            lcs_fully_drained_e2e_tok_s=median(lc, 'fully_drained_e2e_tok_s')))
+    single = cells.get(('fg-single-plain', 1, 0))
+    batch = cells.get(('lcs-plain', 1, 0))
+    single_result = dict(status='NOT_RUN')
+    if single and batch:
+        s = statistics.median(r['official_decode_tok_s'] for r in single['repeats'])
+        b = statistics.median(r['official_decode_tok_s'] for r in batch['repeats'])
+        single_result = dict(single_tok_s=s, batch_tok_s=b, speedup=b / s,
+                             status='PASS' if b >= s else 'FAIL',
+                             token_parity=single['repeats'][0]['outs'] == batch['repeats'][0]['outs'])
+    result = dict(rows=results, b1_vs_legacy=single_result,
+                  gate1_pass=all(r['status'] == 'PASS' for r in results) and single_result['status'] == 'PASS')
+    dump(output / 'gate1-summary.json', result)
+    print(json.dumps(result, indent=2), flush=True)
+    return result
+
+
+def launch(args):
+    assert args.repeats >= 2
+    state = git_state(ROOT)
+    assert state['branch'] == 'test' and not state['status'], state
+    args.output.mkdir(parents=True, exist_ok=True)
+    batches = [int(b) for b in args.batches.split(',')]
+    order = [(B, m) for B in batches for m in ('fg-plain', 'lcs-plain')]
+    if 1 in batches:
+        order.append((1, 'fg-single-plain'))
+    ledger = []
+    for B, method in order:
+        key = f'{method}-b{B}-det0'
+        dest = args.output / (key + '.json')
+        before = gpu_snapshot(args.gpu)
+        assert before['memory_used_mib'] == 0, before
+        cmd = [sys.executable, str(Path(__file__).resolve()), 'worker', '--method', method,
+               '--batch', str(B), '--det', '0', '--gpu', str(args.gpu), '--model', args.model,
+               '--fixture', args.fixture, '--fg-root', args.fg_root, '--tmax', str(args.tmax),
+               '--repeats', str(args.repeats), '--output', str(dest)]
+        entry = dict(key=key, command=cmd, before=before, returncode=None)
+        ledger.append(entry)
+        dump(args.output / 'launcher.json', dict(git=state, entries=ledger))
+        print('START ' + key, flush=True)
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+        with (args.output / (key + '.log')).open('w') as log:
+            proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
+        entry['returncode'] = proc.returncode
+        # CUDA process cleanup can be asynchronous with respect to exit.
+        for _ in range(10):
+            after = gpu_snapshot(args.gpu)
+            if after['memory_used_mib'] == 0:
+                break
+            time.sleep(1)
+        entry['after'] = after
+        dump(args.output / 'launcher.json', dict(git=state, entries=ledger))
+        print(f'END {key} rc={proc.returncode} GPU={after["memory_used_mib"]} MiB', flush=True)
+        if proc.returncode or after['memory_used_mib']:
+            raise SystemExit(proc.returncode or 2)
+    result = summary(args.output, batches, args.repeats)
+    raise SystemExit(0 if result['gate1_pass'] else 3)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('action', choices=['gate1', 'worker', 'summarize'])
+    p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--gpu', type=int, default=6)
+    p.add_argument('--batches', default='1,2,4,8,16')
+    p.add_argument('--batch', type=int, default=1)
+    p.add_argument('--det', type=int, choices=[0, 1], default=0)
+    p.add_argument('--method', choices=['fg-plain', 'lcs-plain', 'fg-single-plain'], default='lcs-plain')
+    p.add_argument('--repeats', type=int, default=2)
+    p.add_argument('--tmax', type=int, default=2304)
+    p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
+    p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')
+    p.add_argument('--fixture', default='/homes/ruoxi07/lcs-lcsh-20261202/e38/ouro-reference-fixture.json')
+    args = p.parse_args()
+    if args.action == 'worker':
+        worker(args)
+    elif args.action == 'gate1':
+        launch(args)
+    else:
+        summary(args.output, [int(b) for b in args.batches.split(',')], args.repeats)
+
+
+if __name__ == '__main__':
+    main()

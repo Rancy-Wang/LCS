@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+*.pt
+*.safetensors
+*.bin
+*.log
+*.jsonl
+.cache/
+raw/

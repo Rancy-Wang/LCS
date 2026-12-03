@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ouro-lcs"
+version = "0.1.0"
+description = "Native Ouro LCS and LCSH on the Floodgates inference engine"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = ["torch", "triton", "safetensors"]
+
+[tool.setuptools.packages.find]
+include = ["lcs*"]
