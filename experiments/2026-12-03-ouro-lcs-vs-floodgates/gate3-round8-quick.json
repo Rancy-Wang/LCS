@@ -1,0 +1,562 @@
+{
+  "groups": {
+    "quick": {
+      "git": {
+        "head": "b76517098a8d5709c6bf071bcbb2b05f0d2b49af",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "uuid": "GPU-59f5ff86-90f7-34a8-f400-c047533e8548",
+      "rows": [
+        {
+          "method": "lcs-plain",
+          "B": 1,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcs-plain-b1-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 34.98202706481873,
+          "fully_drained_e2e_tok_s": 31.479850812267227,
+          "t_prefill": 0.40694648399949074,
+          "t_decode": 3.6304357033222914,
+          "ms_per_cycle": 28.58610790017552,
+          "emit_per_row": 1.0,
+          "gamma_outer": 1.0,
+          "avg_k_b": 0.0,
+          "accept_rate": null,
+          "accept_head": null,
+          "accept_tail": null,
+          "reuse_rate": null,
+          "avg_verify_len": 1.0,
+          "speedup": 1.0,
+          "nominal_accept_rate": null,
+          "row_cycles": [
+            127
+          ]
+        },
+        {
+          "method": "lcsh-dflash-fixed",
+          "B": 1,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcsh-dflash-fixed-b1-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 154.1693104503426,
+          "fully_drained_e2e_tok_s": 101.0540196099752,
+          "t_prefill": 0.4092513360083103,
+          "t_decode": 0.823769660666585,
+          "ms_per_cycle": 34.32373586110771,
+          "emit_per_row": 5.291666666666667,
+          "gamma_outer": 5.291666666666667,
+          "avg_k_b": 6.75,
+          "accept_rate": 0.6358024691358025,
+          "accept_head": 0.9682539682539683,
+          "accept_tail": 0.42424242424242425,
+          "reuse_rate": 0.9583333333333334,
+          "avg_verify_len": 7.75,
+          "speedup": 4.4071005423636525,
+          "nominal_accept_rate": 0.6130952380952381,
+          "row_cycles": [
+            24
+          ]
+        },
+        {
+          "method": "lcsh-dspark-fixed",
+          "B": 1,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcsh-dspark-fixed-b1-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 159.12978238955674,
+          "fully_drained_e2e_tok_s": 103.17448210820403,
+          "t_prefill": 0.40867273323237896,
+          "t_decode": 0.7980907037854195,
+          "ms_per_cycle": 34.699595816757366,
+          "emit_per_row": 5.521739130434782,
+          "gamma_outer": 5.521739130434782,
+          "avg_k_b": 6.739130434782608,
+          "accept_rate": 0.6709677419354839,
+          "accept_head": 0.9666666666666667,
+          "accept_tail": 0.4842105263157895,
+          "reuse_rate": 0.9565217391304348,
+          "avg_verify_len": 7.739130434782608,
+          "speedup": 4.548901128419538,
+          "nominal_accept_rate": 0.6459627329192547,
+          "row_cycles": [
+            23
+          ]
+        },
+        {
+          "method": "lcs-plain",
+          "B": 4,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcs-plain-b4-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 116.04151226536007,
+          "fully_drained_e2e_tok_s": 88.82265294928342,
+          "t_prefill": 1.3518491247668862,
+          "t_decode": 4.377743708901107,
+          "ms_per_cycle": 34.47042290473313,
+          "emit_per_row": 1.0,
+          "gamma_outer": 1.0,
+          "avg_k_b": 0.0,
+          "accept_rate": null,
+          "accept_head": null,
+          "accept_tail": null,
+          "reuse_rate": null,
+          "avg_verify_len": 1.0,
+          "speedup": 1.0,
+          "nominal_accept_rate": null,
+          "row_cycles": [
+            127,
+            127,
+            127,
+            127
+          ]
+        },
+        {
+          "method": "lcsh-dflash-fixed",
+          "B": 4,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcsh-dflash-fixed-b4-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 253.40932095005394,
+          "fully_drained_e2e_tok_s": 150.02224306789307,
+          "t_prefill": 1.358204116113484,
+          "t_decode": 2.0046618580818176,
+          "ms_per_cycle": 50.11654645204544,
+          "emit_per_row": 4.26890756302521,
+          "gamma_outer": 3.175,
+          "avg_k_b": 6.798319327731092,
+          "accept_rate": 0.48084054388133496,
+          "accept_head": 0.8263888888888888,
+          "accept_tail": 0.28982725527831094,
+          "reuse_rate": 0.8907563025210085,
+          "avg_verify_len": 7.798319327731092,
+          "speedup": 2.183781614036238,
+          "nominal_accept_rate": 0.4669867947178871,
+          "row_cycles": [
+            24,
+            23,
+            32,
+            40
+          ]
+        },
+        {
+          "method": "lcsh-dspark-fixed",
+          "B": 4,
+          "DET": 1,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick/lcsh-dspark-fixed-b4-det1.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 251.32969504815378,
+          "fully_drained_e2e_tok_s": 149.29704135067468,
+          "t_prefill": 1.3579460363835096,
+          "t_decode": 2.021249419078231,
+          "ms_per_cycle": 50.53123547695577,
+          "emit_per_row": 4.233333333333333,
+          "gamma_outer": 3.175,
+          "avg_k_b": 6.8,
+          "accept_rate": 0.47549019607843135,
+          "accept_head": 0.8197278911564626,
+          "accept_tail": 0.28160919540229884,
+          "reuse_rate": 0.9,
+          "avg_verify_len": 7.8,
+          "speedup": 2.1658602179659723,
+          "nominal_accept_rate": 0.46190476190476193,
+          "row_cycles": [
+            23,
+            24,
+            33,
+            40
+          ]
+        }
+      ],
+      "idle_checks": [
+        {
+          "name": "lcs-plain-b1-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796300948.3335972,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796300981.4969044,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dflash-fixed-b1-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796300981.7593095,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301012.6636977,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dspark-fixed-b1-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796301012.929444,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301043.4715824,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcs-plain-b4-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796301043.732088,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301081.572238,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dflash-fixed-b4-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796301081.8442833,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301120.8714318,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dspark-fixed-b4-det1",
+          "returncode": 0,
+          "before": {
+            "time": 1796301121.1368558,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301159.0209858,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        }
+      ]
+    },
+    "quick-det0-b4": {
+      "git": {
+        "head": "b76517098a8d5709c6bf071bcbb2b05f0d2b49af",
+        "branch": "test",
+        "status": "",
+        "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+      },
+      "uuid": "GPU-59f5ff86-90f7-34a8-f400-c047533e8548",
+      "rows": [
+        {
+          "method": "lcs-plain",
+          "B": 4,
+          "DET": 0,
+          "status": "complete",
+          "parity": true,
+          "first_difference": null,
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick-det0-b4/lcs-plain-b4-det0.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 154.253918817108,
+          "fully_drained_e2e_tok_s": 109.61520350983383,
+          "t_prefill": 1.3514071414247155,
+          "t_decode": 3.2932712910696864,
+          "ms_per_cycle": 25.93127000842273,
+          "emit_per_row": 1.0,
+          "gamma_outer": 1.0,
+          "avg_k_b": 0.0,
+          "accept_rate": null,
+          "accept_head": null,
+          "accept_tail": null,
+          "reuse_rate": null,
+          "avg_verify_len": 1.0,
+          "speedup": 1.0,
+          "nominal_accept_rate": null,
+          "row_cycles": [
+            127,
+            127,
+            127,
+            127
+          ]
+        },
+        {
+          "method": "lcsh-dflash-fixed",
+          "B": 4,
+          "DET": 0,
+          "status": "complete",
+          "parity": false,
+          "first_difference": {
+            "row": 3,
+            "output_position": 11,
+            "candidate": 623,
+            "reference": 260
+          },
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick-det0-b4/lcsh-dflash-fixed-b4-det0.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 459.13271970172764,
+          "fully_drained_e2e_tok_s": 205.15573541007677,
+          "t_prefill": 1.3575579710304737,
+          "t_decode": 1.106433899141848,
+          "ms_per_cycle": 31.612397118338514,
+          "emit_per_row": 4.379310344827586,
+          "gamma_outer": 3.6285714285714286,
+          "avg_k_b": 6.775862068965517,
+          "accept_rate": 0.49872773536895676,
+          "accept_head": 0.8372881355932204,
+          "accept_tail": 0.2953156822810591,
+          "reuse_rate": 0.9655172413793104,
+          "avg_verify_len": 7.775862068965517,
+          "speedup": 2.97647361715394,
+          "candidate_logits": {
+            "row": 3,
+            "output_position": 11,
+            "token": 623,
+            "cycle": 3,
+            "top_ids": [
+              623,
+              260,
+              967,
+              3860,
+              9180,
+              550,
+              6171,
+              2396
+            ],
+            "top_logits": [
+              23.0,
+              22.875,
+              20.625,
+              18.75,
+              18.625,
+              17.375,
+              15.6875,
+              15.6875
+            ],
+            "margin": 0.125
+          },
+          "plain_logits": {
+            "row": 3,
+            "output_position": 11,
+            "token": 260,
+            "cycle": 10,
+            "top_ids": [
+              260,
+              623,
+              967,
+              3860,
+              9180,
+              550,
+              2396,
+              6171
+            ],
+            "top_logits": [
+              22.875,
+              22.875,
+              20.625,
+              18.75,
+              18.625,
+              17.5,
+              15.75,
+              15.6875
+            ],
+            "margin": 0.0
+          },
+          "nominal_accept_rate": 0.4827586206896552,
+          "row_cycles": [
+            24,
+            24,
+            33,
+            35
+          ]
+        },
+        {
+          "method": "lcsh-dspark-fixed",
+          "B": 4,
+          "DET": 0,
+          "status": "complete",
+          "parity": false,
+          "first_difference": {
+            "row": 3,
+            "output_position": 11,
+            "candidate": 623,
+            "reference": 260
+          },
+          "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/quick-det0-b4/lcsh-dspark-fixed-b4-det0.json",
+          "graph_ms": null,
+          "official_decode_tok_s": 452.34130716620837,
+          "fully_drained_e2e_tok_s": 203.6301484417462,
+          "t_prefill": 1.3597406633198261,
+          "t_decode": 1.1230458030477166,
+          "ms_per_cycle": 32.08702294422047,
+          "emit_per_row": 4.305084745762712,
+          "gamma_outer": 3.6285714285714286,
+          "avg_k_b": 6.779661016949152,
+          "accept_rate": 0.4875,
+          "accept_head": 0.8047138047138047,
+          "accept_tail": 0.30019880715705766,
+          "reuse_rate": 0.9576271186440678,
+          "avg_verify_len": 7.779661016949152,
+          "speedup": 2.9324461293105255,
+          "candidate_logits": {
+            "row": 3,
+            "output_position": 11,
+            "token": 623,
+            "cycle": 3,
+            "top_ids": [
+              623,
+              260,
+              967,
+              3860,
+              9180,
+              550,
+              6171,
+              2396
+            ],
+            "top_logits": [
+              23.0,
+              22.875,
+              20.625,
+              18.75,
+              18.625,
+              17.375,
+              15.6875,
+              15.6875
+            ],
+            "margin": 0.125
+          },
+          "plain_logits": {
+            "row": 3,
+            "output_position": 11,
+            "token": 260,
+            "cycle": 10,
+            "top_ids": [
+              260,
+              623,
+              967,
+              3860,
+              9180,
+              550,
+              2396,
+              6171
+            ],
+            "top_logits": [
+              22.875,
+              22.875,
+              20.625,
+              18.75,
+              18.625,
+              17.5,
+              15.75,
+              15.6875
+            ],
+            "margin": 0.0
+          },
+          "nominal_accept_rate": 0.4721549636803874,
+          "row_cycles": [
+            23,
+            25,
+            35,
+            35
+          ]
+        }
+      ],
+      "idle_checks": [
+        {
+          "name": "lcs-plain-b4-det0",
+          "returncode": 0,
+          "before": {
+            "time": 1796301408.7921236,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301449.396596,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dflash-fixed-b4-det0",
+          "returncode": 0,
+          "before": {
+            "time": 1796301449.6613019,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301493.7397077,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        },
+        {
+          "name": "lcsh-dspark-fixed-b4-det0",
+          "returncode": 0,
+          "before": {
+            "time": 1796301494.0081096,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          },
+          "after": {
+            "time": 1796301532.3729966,
+            "memory_used_mib": 4,
+            "utilization": 0,
+            "selected_compute_apps": ""
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,85 @@
-# Results — Gate 1 completed; full matrix pending
+# Current status: Gate2 passed; Gate3/full matrix incomplete
+
+Current candidate `b765170` (round8/10; implementation repair in `1074797`).
+All current quick results below use A13 GPU5, UUID
+`GPU-59f5ff86-90f7-34a8-f400-c047533e8548`. GPU3 and4 were occupied before
+round6, so the user's authorized fallback selected GPU5. Historical A10/A12/GPU3
+numbers are archives and are never combined into these speedup ratios.
+
+## Round8 quick quality and correctness results
+
+Warmup plus two timed repeats, independent workers, exact L=2048 fixture,
+128 tokens, greedy, ignore EOS. Values are medians. Every worker exits0 and
+returns to4MiB/0%/no selected compute processes (Persistence Mode baseline).
+
+|DET|B|Method|Decode tok/s|Speedup|emit/active row|outer gamma|Parity|
+|---|---|---|---:|---:|---:|---:|---|
+|1|1|lcs-plain|34.982|1.000x|1.000|1.000|PASS|
+|1|1|lcsh-dflash-fixed|154.169|4.407x|5.292|5.292|PASS|
+|1|1|lcsh-dspark-fixed|159.130|4.549x|5.522|5.522|PASS|
+|1|4|lcs-plain|116.042|1.000x|1.000|1.000|PASS|
+|1|4|lcsh-dflash-fixed|253.409|2.184x|4.269|3.175|PASS|
+|1|4|lcsh-dspark-fixed|251.330|2.166x|4.233|3.175|PASS|
+|0|4|lcs-plain|154.254|1.000x|1.000|1.000|PASS|
+|0|4|lcsh-dflash-fixed|459.133|2.976x|4.379|3.629|BF16 boundary mismatch|
+|0|4|lcsh-dspark-fixed|452.341|2.932x|4.305|3.629|BF16 boundary mismatch|
+
+Base B1 is restored to24cycles/5.291667 emit; DSpark23cycles/5.521739.
+B4 DET1 Base4.268908 andDSpark4.233333 both exceed the respective original e46
+B4 references4.096774 and4.163934. Current B4 row-cycle counts are Base
+[24,23,32,40] andDSpark[23,24,33,40]. The outer-loop gamma is3.175 for both;
+it is not the active-row emit metric.
+
+The quick launcher exits5 on the additional DSpark>=Base ranking criterion at
+B4. Full Gate3 and Phase4 are held pending the user's clarification. DSpark is
+not claimed uniformly superior: original e46 B8 has Base4.251046 vsDS4.198347,
+andB16 Base4.163934 vsDS4.113360. Their B4 input IDs match this fixture; output
+rows0–2 agree with currentDET1, while row3 first differs atindex10 (e46ID665,
+currentID511), an already documented target BF16 boundary.
+
+B4 DET0 native LCSH first diverges from paired AR atrow3/index11: AR IDs260/623
+both have logit22.875; LCSH ID623 has23.0 andID260 has22.875. Both checkpoints
+show the same one-ULP boundary; pairedDET1 is exact and ownership/mask tests pass.
+This is disclosed numerical non-parity, never reported as strictDET0 parity.
+
+## Repair and numerical checks
+
+The stopped round6 candidate `e7393a5` passed targetDET1 parity but had a draft
+scheduling quality regression. It delayed the early pivot untilut1, reset atut2,
+and let a rejected verifier suffix refill the next head. The repaired candidate
+initializes the pivot atut0, refines atut1, only appends atut2 (spec-only readout),
+and permits a reused head only if its source conditioning prefix and exact
+correction match. Tokens and features share the same source slots.
+
+DFlash head-context projection uses3slots. Large M/vocab/feature GEMMs use the
+Floodgates Triton/cuBLAS dispatcher; small masked GEMMs use two stages. Greedy
+ID and confidence reduction is fused. These changes preserve target arithmetic.
+
+Round8 CPU tests:5passed. GPU tests: DET0/1 ragged/fixed attention equivalence,
+poisoned branch isolation, accepted-only target/DF commits, ordinary residual,
+masked GEMM, confidence/tie handling, complete drafter graph capture/replay.
+Full real-weight forward versus independent reference: Base relativeRMS0.007464,
+cosine0.999972; DSpark0.006670/cosine0.999978. These drafter numerical tolerances
+are separate from the exact full-target parity gate.
+
+## Evidence and metric definitions
+
+`gate3-round8-quick.json` contains compact metrics and all pre/post idle proofs.
+`MATRIX_OURO_2K.csv` currently contains QUICK_DIAGNOSTIC_ONLY rows, not the full
+requested matrix. `MATRIX_GATE1_A10_ARCHIVE.csv` preserves the historical AR CSV.
+Large per-cell IDs, cycles, first10cycle traces and logs remain under
+`/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/`.
+
+Official decode is B*127/t_decode; fully-drained E2E is B*128/wall. Actual accept
+rate uses verified drafts after tail clipping; nominal rate uses7slots per active
+LCSH row-cycle (the e46 convention). For example BaseB1 actual63.58% and nominal
+61.31% describe the same103 accepted drafts/24cycles. The CSV includes both.
+
+Gate3 all-five-batch repaired-candidate validation/profile and the full native
+Floodgates/LCS/LCSH paired matrix are still required. Rounds9–10 remain available;
+no new algorithm iteration has been started afterround8.
+
+## Historical Gate1 and Gate2 archive
 
 Tested commit: `bc561a4a8b9f39cd8dfbadb2c7abe59f7a9ccb30`, A10 GPU6 A100-SXM4-80GB. Warmup + two timed repeats per independent worker. DET=0. Medians below.
 
@@ -18,32 +99,8 @@ All 11 worker exit codes were 0. Each had 0 MiB GPU6 before and after in the lau
 
 Raw logs: `/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-1-compat/`; initial environment failure in sibling `round-1/`.
 
-`MATRIX_OURO_2K.csv` currently contains only AR measurements, not the final requested methods. LCS, both LCSH checkpoints, fixed/cost, DET=1 parity and kernel profiles are NOT RUN. Gate 2 and Gate 3 are pending.
 
-Official decode excludes the final ahead drain; fully-drained E2E includes it. Raw per-repeat input/output IDs, full fixture/template metadata, timings and cycles remain on A10.
-
-## Round 2 status (not a Gate 2 pass)
-
-Native LCS candidate: `505e5769c4e464515ef8a966641b1391ba45db65`.
-It contains private verification/branch tails, early pivot and proposal archives,
-accepted-prefix commit, joint MQ attention and full-cycle graph scheduling.
-CPU state-machine oracle tests passed (100 randomized cases / 620 rows), and
-all seven attention variants plus store/commit compiled offline for A100.
-GPU execution is **NOT RUN**: A10 is occupied by an unrelated eight-GPU Raven
-training job. Real-model DET0/DET1 parity, profile and speed remain unverified.
-LCSH and its two checkpoints/fixed/cost variants have not been implemented;
-Phase 3 is held behind Gate 2. The full requested matrix is incomplete.
-
-## A12 Gate 2 archive (superseded as final comparison host)
-
-Candidate `0b7c696`, round5/10. The user reserved A10/A12 on 2026-12-03 and requested A11/A13; final comparisons must be rerun on one newly selected card. Full compact evidence: [gate2-a12-archived.json](gate2-a12-archived.json).
-
-| B | A12 DET0 AR tok/s | LCS tok/s | Speedup | DET0 parity |
-|---|---:|---:|---:|---|
-|1|50.925|158.278|3.108x|PASS|
-|2|91.202|280.888|3.080x|PASS|
-|4|153.957|386.884|2.513x|Mismatch, first divergence at BF16 tie|
-|8|236.821|559.498|2.363x|Mismatch, first divergence at BF16 tie|
-|16|325.214|780.004|2.398x|Mismatch, first divergence at BF16 tie|
-
-Round4 DET1 all five batches pass; round5 DET1 B1/2/4/8 pass, B16 interrupted by host migration. Fast and DET unit checks pass (126 masks, poisoned branches, exact DET verifier, accepted-only commits). Gate2 is not claimed complete on the newly selected host. LCSH/Gate3/final full matrix remain pending.
+Gate2 completed on candidate0b7c696 with the user-requested A13GPU3 DET1 B1/8/16
+completion and unchanged-candidate A12 B2/4 evidence. See gate2-a13-summary.json,
+gate2-a12-archived.json and record.md. This archival correctness evidence is not
+used as the final same-card performance matrix.
