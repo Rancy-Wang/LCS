@@ -103,8 +103,12 @@ def worker(args):
         eng = em.Engine(model, tmax=args.tmax)
         eng.warmup(2048 + 128 + 32)
     else:
-        eng = engine_module.BatchEngine(model, B=args.batch, tmax=args.tmax)
-        eng.prepare(args.batch, ['plain'], Lcal=2048)
+        if args.method == 'lcs':
+            from lcs.engines.lcs_engine import LCSEngine
+            eng = LCSEngine(model, B=args.batch, tmax=args.tmax)
+        else:
+            eng = engine_module.BatchEngine(model, B=args.batch, tmax=args.tmax)
+        eng.prepare(args.batch, ['plain', 'fixed'] if args.method == 'lcs' else ['plain'], Lcal=2048)
     meta['phase'] = 'prepared'
     dump(args.output, meta)
 
@@ -120,7 +124,7 @@ def worker(args):
             r = dict(outs=[out], t_decode=td, t_prefill=prefill_times[-1],
                      cycles=[[(0, 1, 0, 0.0)]] * (max_new - 1))
         else:
-            r = eng.run_wave(prompts, 'plain', max_new, lambda _: False)
+            r = eng.run_wave(prompts, 'fixed' if args.method == 'lcs' else 'plain', max_new, lambda _: False)
             torch.cuda.synchronize()
             wall = time.perf_counter() - start
         rows = [row for cycle in r['cycles'] for row in cycle]
@@ -159,6 +163,22 @@ def worker(args):
                               tok_s=r['official_decode_tok_s'], e2e=r['fully_drained_e2e_tok_s'])), flush=True)
     ref = meta['repeats'][0]['outs']
     meta['repeat_parity'] = all(r['outs'] == ref for r in meta['repeats'])
+    if args.profile:
+        eng.prefill(prompts, list(range(args.batch)))
+        key = ('lcs', args.batch) if args.method == 'lcs' else ('plain', args.batch)
+        meta['graph_ms'] = eng._time(key, reps=5)
+        eng.prefill(prompts, list(range(args.batch)))
+        with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,
+                                                torch.profiler.ProfilerActivity.CUDA]) as prof:
+            for _ in range(3):
+                eng.run(key)
+            torch.cuda.synchronize()
+        trace = args.output.with_suffix('.trace.json')
+        prof.export_chrome_trace(str(trace))
+        meta['profile_trace'] = str(trace)
+        meta['profile_events'] = [dict(name=e.key, count=e.count,
+              self_device_us=getattr(e, 'self_device_time_total', 0), self_cpu_us=e.self_cpu_time_total)
+              for e in prof.key_averages()]
     meta['phase'] = 'complete'
     dump(args.output, meta)
     assert meta['repeat_parity'], 'Within-cell repeated greedy output mismatch'
@@ -255,8 +275,9 @@ def main():
     p.add_argument('--batches', default='1,2,4,8,16')
     p.add_argument('--batch', type=int, default=1)
     p.add_argument('--det', type=int, choices=[0, 1], default=0)
-    p.add_argument('--method', choices=['fg-plain', 'lcs-plain', 'fg-single-plain'], default='lcs-plain')
+    p.add_argument('--method', choices=['fg-plain', 'lcs-plain', 'fg-single-plain', 'lcs'], default='lcs-plain')
     p.add_argument('--repeats', type=int, default=2)
+    p.add_argument('--profile', action='store_true')
     p.add_argument('--tmax', type=int, default=2304)
     p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
     p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')
