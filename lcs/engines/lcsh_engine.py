@@ -1,6 +1,6 @@
 """Ouro LCSH: private piggyback heads, full DFlash tails, packed cost graphs."""
 import torch
-from lcs.engines.engine_batch import BatchEngine,mm,rope_qk
+from lcs.engines.engine_batch import BatchEngine,mm
 from lcs.engines.det_kernels import det_mm
 from lcs.engines import fused_gemm as fg
 from lcs.engines.ragged_attention import RaggedLCSAttention
@@ -125,7 +125,6 @@ class LCSHEngine(BatchEngine):
             hidden=torch.cat((hidden,self.o.embed_tokens(token)),0)
             pos=torch.cat((packed_pos,lens+base+ut-1-start))
         else:pos=packed_pos
-        M=N+B*(ut>0)
         cos,sin=self.o.rope(pos[None]);cos,sin=cos[0],sin[0]
         linear=det_mm if self.det else mm
         res,dn,nprev=hidden,None,None
@@ -134,8 +133,9 @@ class LCSHEngine(BatchEngine):
             w=self.W[li]
             xo,h=fg.prep(res,dn,nprev,None,w['n1'],self.eps)
             if li-1 in TAPS:taps.append(xo)
-            qkv=linear(h,w['qkv']);q,k=rope_qk(qkv,cos,sin,H,D);v=qkv.view(M,3,H,D)[:,2]
-            self.mq.store(k,v,self.vk[ut,li],self.vv[ut,li],self.sk[li],self.sv[li],qs,width,N,ut)
+            qkv=linear(h,w['qkv'])
+            q=self.mq.rope_store(qkv,cos,sin,self.vk[ut,li],self.vv[ut,li],
+                                 self.sk[li],self.sv[li],qs,width,N,ut)
             a=self.mq(q,self.kc[ut,li],self.vc[ut,li],self.kc[0,li],self.vc[0,li],
                 self.vk[ut,li],self.vv[ut,li],self.vk[0,li],self.vv[0,li],self.sk[li],self.sv[li],
                 lens,width,base,start,qs,N,ut,ut>0 and li<2)

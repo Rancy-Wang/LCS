@@ -268,6 +268,28 @@ def worker(args):
             trace.append(readable(eng.cycle_debug[N]))
         meta['first_10_cycles']=trace
     if args.profile:
+        # Events outside torch.profiler distinguish policy/readback gaps from
+        # CUDA graph tracing overhead. This diagnostic is outside timed runs;
+        # event insertion itself adds a small amount of instrumentation work.
+        eng.prefill(prompts, list(range(args.batch)))
+        segments = []
+        original_run = eng.run
+        def event_run(key):
+            start, end = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+            start.record(); original_run(key); end.record()
+            segments.append((key, start, end))
+        eng.run = event_run
+        try:
+            for _ in range(3):
+                one_cycle()
+            torch.cuda.synchronize()
+        finally:
+            eng.run = original_run
+        meta['unprofiled_graph_segments'] = [dict(key=list(key), ms=start.elapsed_time(end),
+            gap_after_ms=end.elapsed_time(segments[i+1][1]) if i+1<len(segments) else None)
+            for i,(key,start,end) in enumerate(segments)]
+        meta['unprofiled_gap_scope'] = ('Three diagnostic cycles with CUDA Events, no torch.profiler; '
+            'gaps include event insertion and pinned policy readback, not full run_wave host processing.')
         eng.prefill(prompts, list(range(args.batch)))
         keys = eng.keys_for(args.batch,mode)
         if mode=='cost':

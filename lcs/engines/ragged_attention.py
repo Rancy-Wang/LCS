@@ -218,6 +218,41 @@ def _store_packed(K,V,VK,VV,SK,SV,QS,WIDTH,NVER:tl.constexpr,B:tl.constexpr,
         tl.store(SK+so,sk);tl.store(SV+so,sv)
 
 
+@triton.jit
+def _rope_store_packed(Y,COS,SIN,Q,VK,VV,SK,SV,QS,WIDTH,
+                       NVER:tl.constexpr,H:tl.constexpr,D:tl.constexpr,
+                       W:tl.constexpr,UT:tl.constexpr,SY:tl.constexpr):
+    """Original rope_qk arithmetic, with K/V written directly to private banks."""
+    b,h,r=tl.program_id(0),tl.program_id(1),tl.program_id(2)
+    width=tl.load(WIDTH+b)
+    t=tl.where(r<W,tl.load(QS+b)+r,NVER+b)
+    valid=(r<width)|((r==W)&(UT>0))
+    d=tl.arange(0,D)
+    rr=(d+D//2)%D
+    sign=tl.where(d<D//2,-1.0,1.0)
+    c=tl.load(COS+t*D+d,valid,0).to(tl.float32)
+    s=tl.load(SIN+t*D+d,valid,0).to(tl.float32)
+    base=Y+t*SY+h*D
+    q=tl.load(base+d,valid,0).to(tl.float32)
+    qr=tl.load(base+rr,valid,0).to(tl.float32)
+    qo=(q*c+sign*qr*s).to(tl.bfloat16)
+    tl.store(Q+(t*H+h)*D+d,qo,valid)
+    k=tl.load(base+H*D+d,valid,0).to(tl.float32)
+    kr=tl.load(base+H*D+rr,valid,0).to(tl.float32)
+    ko=(k*c+sign*kr*s).to(tl.bfloat16)
+    v=tl.load(base+2*H*D+d,valid,0)
+    off=((b*H+h)*W+r)*D+d
+    tl.store(VK+off,ko,r<W)
+    tl.store(VV+off,v,r<W)
+    if UT>0:
+        if r==W:
+            off=((b*H+h)*4+UT-1)*D+d
+            # The old store reduces one spec lane plus zeros. Preserve its
+            # positive-zero result as well as every nonzero BF16 value.
+            tl.store(SK+off,tl.where(ko==0,0.,ko))
+            tl.store(SV+off,tl.where(v==0,0.,v))
+
+
 class RaggedLCSAttention:
     def __init__(self,B,H,D,tmax,width,device,det,skip_idle=True):
         self.B,self.H,self.D,self.tmax,self.W=B,H,D,tmax,width
@@ -236,6 +271,12 @@ class RaggedLCSAttention:
 
     def store(self,k,v,vk,vv,sk,sv,qs,width,N,ut):
         _store_packed[(self.B,self.H)](k,v,vk,vv,sk,sv,qs,width,N,self.B,self.H,self.D,self.W,ut,v.stride(0),num_warps=4)
+
+    def rope_store(self,y,cos,sin,vk,vv,sk,sv,qs,width,N,ut):
+        q=torch.empty(N+self.B*(ut>0),self.H,self.D,device=y.device,dtype=y.dtype)
+        _rope_store_packed[(self.B,self.H,self.W+(ut>0))](
+            y,cos,sin,q,vk,vv,sk,sv,qs,width,N,self.H,self.D,self.W,ut,y.stride(0),num_warps=1)
+        return q
 
     def __call__(self,q,kc,vc,k0,v0,vk,vv,vk0,vv0,sk,sv,lens,width,base,start,qs,N,ut,shallow):
         total=N+self.B*(ut>0);op,mp,lp=self.workspace(total)
