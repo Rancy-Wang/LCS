@@ -36,6 +36,7 @@ def main():
                      '--batch',str(B),'--det',str(det),'--gpu',str(a.gpu),
                      '--repeats',str(a.repeats),'--output',str(dest)]
                 if a.profile and det==0:cmd+=['--profile']
+                if det==0:cmd+=['--diagnostics']
                 entry=dict(name=name,before=before,command=cmd)
                 ledger.append(entry);dump(a.output/'launcher.json',dict(git=state,entries=ledger))
                 print('START',name,flush=True)
@@ -60,6 +61,10 @@ def main():
                      ar_cycle_ms=med(ar,'ms_per_cycle'),lcs_cycle_ms=med(lc,'ms_per_cycle'),
                      emit_per_row=med(lc,'emit_per_row'),gamma_outer=med(lc,'gamma_outer'),
                      accept_rate=med(lc,'accept_rate'))
+            if diff is not None and det==0:
+                for name, cell in [('ar',ar),('lcs',lc)]:
+                    row[name+'_first_difference_logits']=next((d for d in cell['diagnostics']
+                        if d['row']==diff['row'] and d['output_position']==diff['output_position']),None)
             results.append(row);dump(a.output/'gate2-summary.json',dict(rows=results))
             print(json.dumps(row),flush=True)
             if det==1 and diff is not None:raise SystemExit(3)

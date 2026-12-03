@@ -108,6 +108,13 @@ def worker(args):
             eng = LCSEngine(model, B=args.batch, tmax=args.tmax)
         else:
             eng = engine_module.BatchEngine(model, B=args.batch, tmax=args.tmax)
+        if args.diagnostics:
+            original_lm = eng._lm
+            def probe_lm(x):
+                result = original_lm(x)
+                eng.probe_logits = result
+                return result
+            eng._lm = probe_lm
         eng.prepare(args.batch, ['plain', 'fixed'] if args.method == 'lcs' else ['plain'], Lcal=2048)
     meta['phase'] = 'prepared'
     dump(args.output, meta)
@@ -163,6 +170,32 @@ def worker(args):
                               tok_s=r['official_decode_tok_s'], e2e=r['fully_drained_e2e_tok_s'])), flush=True)
     ref = meta['repeats'][0]['outs']
     meta['repeat_parity'] = all(r['outs'] == ref for r in meta['repeats'])
+    if args.diagnostics:
+        assert not single
+        key = ('lcs', args.batch) if args.method == 'lcs' else ('plain', args.batch)
+        eng._max_new = 128
+        ys = eng.prefill(prompts, list(range(args.batch))).tolist()
+        outs = [[y] for y in ys]
+        diagnostics = []
+        for cycle in range(127):
+            eng.run(key)
+            results = eng._wait(eng._readback(args.batch), args.batch)
+            logits = eng.probe_logits.view(args.batch, -1, model.c['vocab_size'])
+            values, indices = logits.float().topk(8, dim=-1)
+            values, indices = values.tolist(), indices.tolist()
+            for b, row in enumerate(results):
+                n = min(row[0], 128-len(outs[b]))
+                for j in range(n):
+                    diagnostics.append(dict(row=b, output_position=len(outs[b]),
+                        token=row[1+j], cycle=cycle, top_ids=indices[b][j],
+                        top_logits=values[b][j], margin=values[b][j][0]-values[b][j][1]))
+                    outs[b].append(row[1+j])
+            eng.act.copy_(torch.tensor([len(o)<128 for o in outs],device=eng.dev))
+            if all(len(o)==128 for o in outs):
+                break
+        assert outs == ref, 'Non-pipelined diagnostic replay differs from timed output'
+        meta['diagnostics'] = diagnostics
+        meta['diagnostic_parity'] = True
     if args.profile:
         eng.prefill(prompts, list(range(args.batch)))
         key = ('lcs', args.batch) if args.method == 'lcs' else ('plain', args.batch)
@@ -278,6 +311,7 @@ def main():
     p.add_argument('--method', choices=['fg-plain', 'lcs-plain', 'fg-single-plain', 'lcs'], default='lcs-plain')
     p.add_argument('--repeats', type=int, default=2)
     p.add_argument('--profile', action='store_true')
+    p.add_argument('--diagnostics', action='store_true')
     p.add_argument('--tmax', type=int, default=2304)
     p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
     p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')

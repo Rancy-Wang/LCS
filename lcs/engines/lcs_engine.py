@@ -90,7 +90,8 @@ class LCSEngine(BatchEngine):
             dn=linear(linear(h2,w['gu'],silu=True),w['d'])
             res,nprev=x1,w['n4']
         xf,_=fg.prep(res,dn,nprev,self.o.norm.weight,self.o.norm.weight,self.eps)
-        logits=self._lm(xf).view(B,R,-1)
+        readout = xf.view(B,R,-1)[self.rows,width-1].contiguous() if ut==0 else xf
+        logits=self._lm(readout).view(B,1 if ut==0 else R,-1)
         if ut==3 and self.trace_logits:
             self.last_logits=logits
         return xf.view(B,R,-1)[:,:W].contiguous(),logits.argmax(-1)
@@ -110,7 +111,7 @@ class LCSEngine(BatchEngine):
         for ut in range(4):
             hidden,pred=self._tick(ut,hidden,lens,width,base,start,chain,spec_len)
             if ut==0:
-                chain[:,0]=self._at(pred,width-1)
+                chain[:,0]=pred[:,0]
             else:
                 chain=chain.scatter(1,spec_len[:,None],pred[:,W,None])
                 spec_len=spec_len+1

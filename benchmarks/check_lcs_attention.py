@@ -12,6 +12,7 @@ torch.manual_seed(71)
 B,H,D,T,W=2,2,128,384,4
 dev='cuda';dt=torch.bfloat16
 att=LCSAttention(B,H,D,T,W,dev,True)
+fast=LCSAttention(B,H,D,T,W,dev,False)
 rand=lambda *s:torch.randn(*s,device=dev,dtype=dt)*.3
 kc,vc,k0,v0=[rand(B,H,T,D) for _ in range(4)]
 vk,vv,vk0,vv0=[rand(B,H,W,D) for _ in range(4)]
@@ -48,6 +49,10 @@ for L in [0,1,63,64,127,128,255,256,300]:
    error=(out-ref).abs().max().item()
    assert not out.isnan().any() and error<.008,(L,ut,shallow,error)
    assert torch.equal(kc,before),'attention modified committed cache'
+   fast_out=fast(q,kc,vc,k0,v0,vk,vv,vk0,vv0,badk,badv,lens,width,base,start,ut,shallow).view(B,R,H,D)
+   fast_error=(fast_out-ref).abs().max().item()
+   assert not fast_out.isnan().any() and fast_error<.008,(L,ut,shallow,'fast',fast_error)
+   assert torch.equal(kc,before),'fast attention modified committed cache'
    # The DET verifier must match upstream CacheAttention bits exactly.
    ck,cv=kc.clone(),vc.clone()
    for b in range(B):
@@ -69,4 +74,4 @@ att.commit(vk_all,vv_all,kk,vvv,lens,count)
 for row in range(B):
  l,n=int(lens[row]),int(count[row]);a[:,:,row,:,l:l+n]=vk_all[:,:,row,:,:n];b[:,:,row,:,l:l+n]=vv_all[:,:,row,:,:n]
 assert torch.equal(a,kk) and torch.equal(b,vvv),'commit ownership mismatch'
-print('PASS: 63 attention masks, poisoned rejected branches, exact DET verifier, accepted-only commit',flush=True)
+print('PASS: 63 DET + 63 fast attention masks, poisoned rejected branches, exact DET verifier, accepted-only commit',flush=True)

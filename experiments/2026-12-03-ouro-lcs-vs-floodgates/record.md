@@ -100,3 +100,17 @@
 4. Success: strict existing mask/reference/DET/commit test, followed by full Gate 2 matrix.
 5. Risks: Triton scheduling and register/shared pressure; retain shallow num_stages=1 and verify launch. No tolerance relaxation.
 6. Validation: AST/diff, test-only Git sync, A12 GPU0 pre/post 0 MiB, attention check and paired bench_lcs with profile, logs a12-round-4. Budget 4/10.
+
+## Round 4/10 conclusion
+- Candidate 2c4a816a276f804c579a1e7d3e1fbb4905c083bc. AST/diff/push/pull exit 0. Attention test exit 0: 63 masks, poisoned branches, bitwise DET reference and accepted-only commit.
+- A12 paired DET1 parity PASS at B=1/2/4/8/16, LCS tok/s 108.477/197.683/250.660/353.059/438.375; paired speedups 3.102/2.999/2.161/1.849/1.558. All workers exit 0, GPU0 pre/post 0 MiB in launcher.json.
+- DET0 lcs-plain B1 completed; LCS B1 failed launch with 331776 shared bytes >166912, exit 1, GPU0 0 MiB. Remaining DET0 NOT RUN. Gate 2 not passed.
+- Same-candidate diagnostic B1 DET1 profile worker exit 0, GPU0 0 MiB. Graph 32.512 ms, per-cycle kernel totals GEMM 24.202 ms, _split 5.562 ms, prep 1.362 ms, combine 0.441 ms, RoPE 0.432 ms, private tail store 0.333 ms. Raw trace and records: a12-round-4/lcs-b1-det1-profile.{json,trace.json,log}; compare AR DET0 graph 19.552 ms only as a different-mode diagnostic, not a paired DET1 speedup.
+
+## Round 5/10 — fast prefix/tail separation and diagnostics
+1. Purpose: remove DET0 resource failure and redundant long-prefix work; avoid ut0 extra vocabulary projections.
+2. Steps: dedicated fast prefix-only traversal with the private block processed once in split 0; retain DET absolute tiling; gather one ut0 readout per row; expand attention tests and record top-logit diagnostics outside timed repeats.
+3. Scope: lcs_attention.py, lcs_engine.py, check_lcs_attention.py, bench_ouro_2k.py / bench_lcs.py diagnostics, experiment records.
+4. Success: DET1 exact unit/model parity, fast SDPA mask/ownership checks, all five DET0 workers launch and profile; first-divergence numerical evidence if needed.
+5. Risks: different fast reduction order may change near-tie BF16 greedy IDs; retain DET1 and strict correctness checks. No claim of globally maximal speed.
+6. Validation: AST/diff, local test-only commit/push, A12 ff-only pull; GPU0 pre/post 0 MiB; full unchanged fixture and 2 repeats per worker, profiles and diagnostics outside timing; raw a12-round-5. Budget 5/10.

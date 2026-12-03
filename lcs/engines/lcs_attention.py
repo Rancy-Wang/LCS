@@ -97,6 +97,91 @@ def _split(Q, KC, VC, K0, V0, VK, VV, VK0, VV0, SK, SV, LENS, WIDTH, BASE, START
 
 
 @triton.jit
+def _split_fast(Q, KC, VC, K0, V0, VK, VV, VK0, VV0, SK, SV, LENS, WIDTH, BASE, START,
+                OP, MP, LP, B: tl.constexpr, H: tl.constexpr, D: tl.constexpr, TMAX: tl.constexpr,
+                W: tl.constexpr, R: tl.constexpr, UT: tl.constexpr, SHALLOW: tl.constexpr,
+                CH: tl.constexpr, BT: tl.constexpr, NS: tl.constexpr, SCALE: tl.constexpr):
+    h, s, b = tl.program_id(0), tl.program_id(1), tl.program_id(2)
+    L = tl.load(LENS + b).to(tl.int32)
+    width = tl.load(WIDTH + b).to(tl.int32)
+    base = tl.load(BASE + b).to(tl.int32)
+    start = tl.load(START + b).to(tl.int32)
+    rq, rd = tl.arange(0, 16), tl.arange(0, D)
+    q = tl.load(Q + ((b * R + rq[:, None]) * H + h) * D + rd[None, :], rq[:, None] < R, 0)
+    m = tl.full((16,), float('-inf'), tl.float32)
+    den = tl.zeros((16,), tl.float32)
+    acc = tl.zeros((16, D), tl.float32)
+    co = (b * H + h) * TMAX * D
+    vo = (b * H + h) * W * D
+    end = tl.minimum((s + 1) * CH, L)
+    for n0 in range(s * CH, end, BT):
+        rn = n0 + tl.arange(0, BT)
+        mask = rn < end
+        k = tl.load(KC + co + rn[:, None] * D + rd[None, :], mask[:, None], 0)
+        v = tl.load(VC + co + rn[:, None] * D + rd[None, :], mask[:, None], 0)
+        scores = tl.dot(q, tl.trans(k)) * SCALE
+        if SHALLOW:
+            k0 = tl.load(K0 + co + rn[:, None] * D + rd[None, :], mask[:, None], 0)
+            v0 = tl.load(V0 + co + rn[:, None] * D + rd[None, :], mask[:, None], 0)
+            scores0 = tl.dot(q, tl.trans(k0)) * SCALE
+            scores = tl.where(rq[:, None] == W, scores0, scores)
+        scores = tl.where(mask[None, :], scores, float('-inf'))
+        nm = tl.maximum(m, tl.max(scores, 1))
+        safe = tl.where(nm == float('-inf'), 0., nm)
+        alpha = tl.exp(m - safe)
+        p = tl.exp(scores - safe[:, None])
+        den = den * alpha + tl.sum(p, 1)
+        if SHALLOW:
+            av = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
+            av0 = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v0)
+            acc = tl.where(rq[:, None] == W, av0, av)
+        else:
+            acc = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
+        m = nm
+    if s == 0:
+        rn = tl.arange(0, 16)
+        tail = rn < width
+        branch = (rn >= W + start) & (rn < W + UT)
+        k = tl.load(VK + vo + rn[:, None] * D + rd[None, :], tail[:, None], 0)
+        v = tl.load(VV + vo + rn[:, None] * D + rd[None, :], tail[:, None], 0)
+        so = (b * H + h) * 4 * D
+        sk = tl.load(SK + so + (rn - W)[:, None] * D + rd[None, :], branch[:, None], 0)
+        sv = tl.load(SV + so + (rn - W)[:, None] * D + rd[None, :], branch[:, None], 0)
+        k = tl.where(branch[:, None], sk, k)
+        v = tl.where(branch[:, None], sv, v)
+        scores = tl.dot(q, tl.trans(k)) * SCALE
+        if SHALLOW:
+            k0 = tl.load(VK0 + vo + rn[:, None] * D + rd[None, :], tail[:, None], 0)
+            v0 = tl.load(VV0 + vo + rn[:, None] * D + rd[None, :], tail[:, None], 0)
+            k0 = tl.where(branch[:, None], sk, k0)
+            v0 = tl.where(branch[:, None], sv, v0)
+            scores0 = tl.dot(q, tl.trans(k0)) * SCALE
+            scores = tl.where(rq[:, None] == W, scores0, scores)
+        allowed = tail[None, :] & (rn[None, :] <= rq[:, None])
+        if UT > 0:
+            allowed = tl.where(rq[:, None] == W,
+                               (tail[None, :] & (rn[None, :] < base)) | branch[None, :], allowed)
+        scores = tl.where(allowed, scores, float('-inf'))
+        nm = tl.maximum(m, tl.max(scores, 1))
+        safe = tl.where(nm == float('-inf'), 0., nm)
+        alpha = tl.exp(m - safe)
+        p = tl.exp(scores - safe[:, None])
+        den = den * alpha + tl.sum(p, 1)
+        if SHALLOW:
+            av = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
+            av0 = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v0)
+            acc = tl.where(rq[:, None] == W, av0, av)
+        else:
+            acc = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
+        m = nm
+    N: tl.constexpr = B * R
+    off = (h * NS + s) * N + b * R + rq
+    tl.store(OP + off[:, None] * D + rd[None, :], acc, rq[:, None] < R)
+    tl.store(MP + off, m, rq < R)
+    tl.store(LP + off, den, rq < R)
+
+
+@triton.jit
 def _store_tail(K, V, VK, VV, SK, SV, B: tl.constexpr, H: tl.constexpr,
                 D: tl.constexpr, W: tl.constexpr, R: tl.constexpr, UT: tl.constexpr,
                 VS: tl.constexpr):
@@ -129,6 +214,7 @@ def _commit(VK, VV, KC, VC, LENS, COUNT, B: tl.constexpr, H: tl.constexpr,
 class LCSAttention:
     def __init__(self, B, H, D, tmax, width, device, det=False):
         self.B, self.H, self.D, self.tmax, self.W = B, H, D, tmax, width
+        self.det = det
         self.ch, self.bt, self.nw, self.ns = (256, 64, 4, 2) if det else _cfg(CFGN, B)
         self.splits = math.ceil(tmax / self.ch)
         self.workspaces = {}
@@ -149,7 +235,8 @@ class LCSAttention:
         R=W+(ut>0); N=B*R
         op,mp,lp=self.workspaces[R]
         out=torch.empty(N,H,D,device=q.device,dtype=q.dtype)
-        _split[(H,self.splits,B)](q,kc,vc,k0,v0,vk,vv,vk0,vv0,sk,sv,lens,width,base,start,
+        kernel = _split if self.det else _split_fast
+        kernel[(H,self.splits,B)](q,kc,vc,k0,v0,vk,vv,vk0,vv0,sk,sv,lens,width,base,start,
             op,mp,lp,B,H,D,self.tmax,W,R,ut,shallow,self.ch,self.bt,self.splits,D**-.5,
             num_warps=self.nw,num_stages=1 if shallow else self.ns)
         _combine_kernel[(H,N)](op,mp,lp,out,op.stride(0),op.stride(1),op.stride(2),mp.stride(0),mp.stride(1),
