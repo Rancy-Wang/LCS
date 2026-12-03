@@ -1,0 +1,2726 @@
+{
+  "git": {
+    "head": "4c8fbf77854ec95734e63475e38c7b0aaf05ec52",
+    "branch": "test",
+    "status": "",
+    "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+  },
+  "uuid": "GPU-59f5ff86-90f7-34a8-f400-c047533e8548",
+  "rows": [
+    {
+      "method": "lcs-plain",
+      "B": 1,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b1-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 34.979615467441974,
+      "fully_drained_e2e_tok_s": 31.47778883345088,
+      "t_prefill": 0.40696642454713583,
+      "t_decode": 3.6306859962642193,
+      "ms_per_cycle": 28.588078710741883,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 1,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b1-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 154.17726915544807,
+      "fully_drained_e2e_tok_s": 101.06836545898827,
+      "t_prefill": 0.4091216204687953,
+      "t_decode": 0.8237271439284086,
+      "ms_per_cycle": 34.321964330350355,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.75,
+      "accept_rate": 0.6358024691358025,
+      "accept_head": 0.9682539682539683,
+      "accept_tail": 0.42424242424242425,
+      "reuse_rate": 0.9583333333333334,
+      "avg_verify_len": 7.75,
+      "speedup": 4.407631904900494
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 1,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b1-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 153.40522460783606,
+      "fully_drained_e2e_tok_s": 103.45473929747314,
+      "t_prefill": 0.4088268242776394,
+      "t_decode": 0.8278727168217301,
+      "ms_per_cycle": 34.494696534238756,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.666666666666667,
+      "accept_rate": 0.64375,
+      "accept_head": 0.9682539682539683,
+      "accept_tail": 0.4329896907216495,
+      "reuse_rate": 0.9583333333333334,
+      "avg_verify_len": 7.666666666666667,
+      "speedup": 4.385560634610785
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 1,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b1-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 159.12351655920338,
+      "fully_drained_e2e_tok_s": 103.17471725477927,
+      "t_prefill": 0.4086683318018913,
+      "t_decode": 0.7981221303343773,
+      "ms_per_cycle": 34.700962188451186,
+      "emit_per_row": 5.521739130434782,
+      "gamma_outer": 5.521739130434782,
+      "avg_k_b": 6.739130434782608,
+      "accept_rate": 0.6709677419354839,
+      "accept_head": 0.9666666666666667,
+      "accept_tail": 0.4842105263157895,
+      "reuse_rate": 0.9565217391304348,
+      "avg_verify_len": 7.739130434782608,
+      "speedup": 4.549035614965836
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 1,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b1-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 158.3151532944716,
+      "fully_drained_e2e_tok_s": 105.66058217654907,
+      "t_prefill": 0.40842682868242264,
+      "t_decode": 0.8021973725408316,
+      "ms_per_cycle": 34.87814663221007,
+      "emit_per_row": 5.521739130434782,
+      "gamma_outer": 5.521739130434782,
+      "avg_k_b": 6.6521739130434785,
+      "accept_rate": 0.6797385620915033,
+      "accept_head": 0.9666666666666667,
+      "accept_tail": 0.4946236559139785,
+      "reuse_rate": 0.9565217391304348,
+      "avg_verify_len": 7.6521739130434785,
+      "speedup": 4.525926062332698
+    },
+    {
+      "method": "lcs-plain",
+      "B": 2,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b2-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 65.92786084520617,
+      "fully_drained_e2e_tok_s": 55.47441628101947,
+      "t_prefill": 0.7315582232549787,
+      "t_decode": 3.852695913054049,
+      "ms_per_cycle": 30.336188291764167,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 2,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b2-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 274.37784776932097,
+      "fully_drained_e2e_tok_s": 150.76422169623476,
+      "t_prefill": 0.7346102381125093,
+      "t_decode": 0.9257307136431336,
+      "ms_per_cycle": 38.572113068463906,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.787234042553192,
+      "accept_rate": 0.6489028213166145,
+      "accept_head": 0.9603174603174603,
+      "accept_tail": 0.44559585492227977,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.787234042553192,
+      "speedup": 4.161789025940645
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 2,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b2-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 278.3959318710964,
+      "fully_drained_e2e_tok_s": 155.39609094124353,
+      "t_prefill": 0.7344471272081137,
+      "t_decode": 0.9123700233176351,
+      "ms_per_cycle": 38.015417638234794,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.0638297872340425,
+      "accept_rate": 0.7263157894736842,
+      "accept_head": 0.9603174603174603,
+      "accept_tail": 0.5408805031446541,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.0638297872340425,
+      "speedup": 4.222735703874116
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 2,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b2-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 271.093049863448,
+      "fully_drained_e2e_tok_s": 149.7233553066267,
+      "t_prefill": 0.7348721856251359,
+      "t_decode": 0.9369476661086082,
+      "ms_per_cycle": 39.03948608785868,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.787234042553192,
+      "accept_rate": 0.6489028213166145,
+      "accept_head": 0.9444444444444444,
+      "accept_tail": 0.45595854922279794,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.787234042553192,
+      "speedup": 4.111964902060978
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 2,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b2-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 273.4091117518209,
+      "fully_drained_e2e_tok_s": 153.77380572325757,
+      "t_prefill": 0.734852728433907,
+      "t_decode": 0.9290113495662808,
+      "ms_per_cycle": 38.708806231928364,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.319148936170213,
+      "accept_rate": 0.696969696969697,
+      "accept_head": 0.9444444444444444,
+      "accept_tail": 0.5146198830409356,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.319148936170213,
+      "speedup": 4.147095146826706
+    },
+    {
+      "method": "lcs-plain",
+      "B": 4,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b4-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 116.04055609082872,
+      "fully_drained_e2e_tok_s": 88.7721863131828,
+      "t_prefill": 1.355122840963304,
+      "t_decode": 4.377779779955745,
+      "ms_per_cycle": 34.47070692878539,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 4,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b4-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 253.37421876466482,
+      "fully_drained_e2e_tok_s": 149.8914019031949,
+      "t_prefill": 1.360908605158329,
+      "t_decode": 2.0049396147951484,
+      "ms_per_cycle": 50.12349036987871,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.798319327731092,
+      "accept_rate": 0.48084054388133496,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.28982725527831094,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 7.798319327731092,
+      "speedup": 2.1834971091170967
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 4,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b4-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 282.3632937375129,
+      "fully_drained_e2e_tok_s": 162.1187630904111,
+      "t_prefill": 1.3581021185964346,
+      "t_decode": 1.7991011841222644,
+      "ms_per_cycle": 44.97752960305661,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 5.7899159663865545,
+      "accept_rate": 0.5645863570391872,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.3765586034912718,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 6.7899159663865545,
+      "speedup": 2.4333155859447793
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 4,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b4-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 251.32264943557865,
+      "fully_drained_e2e_tok_s": 149.23547194165658,
+      "t_prefill": 1.3593027042225003,
+      "t_decode": 2.0213060826063156,
+      "ms_per_cycle": 50.53265206515789,
+      "emit_per_row": 4.233333333333333,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.8,
+      "accept_rate": 0.47549019607843135,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.28160919540229884,
+      "reuse_rate": 0.9,
+      "avg_verify_len": 7.8,
+      "speedup": 2.1658173478491456
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 4,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b4-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 272.60066277390877,
+      "fully_drained_e2e_tok_s": 158.69545043222234,
+      "t_prefill": 1.3614897318184376,
+      "t_decode": 1.8635321939364076,
+      "ms_per_cycle": 45.452004730156276,
+      "emit_per_row": 4.198347107438017,
+      "gamma_outer": 3.097560975609756,
+      "avg_k_b": 5.8429752066115705,
+      "accept_rate": 0.5473833097595474,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.35351089588377727,
+      "reuse_rate": 0.8925619834710744,
+      "avg_verify_len": 6.8429752066115705,
+      "speedup": 2.3491843882628016
+    },
+    {
+      "method": "lcs-plain",
+      "B": 8,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b8-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 190.9625166817106,
+      "fully_drained_e2e_tok_s": 128.2174787937572,
+      "t_prefill": 2.6236159866675735,
+      "t_decode": 5.320415852591395,
+      "ms_per_cycle": 41.89303820938107,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 8,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b8-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 338.80265037287484,
+      "fully_drained_e2e_tok_s": 179.3652395436083,
+      "t_prefill": 2.6356778647750616,
+      "t_decode": 2.998795905150473,
+      "ms_per_cycle": 74.96989762876183,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.798319327731092,
+      "accept_rate": 0.48084054388133496,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.28982725527831094,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 7.798319327731092,
+      "speedup": 1.7741840454353603
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 8,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b8-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 405.35328114350216,
+      "fully_drained_e2e_tok_s": 199.04465632878072,
+      "t_prefill": 2.6370426351204515,
+      "t_decode": 2.5064556254073977,
+      "ms_per_cycle": 62.661390635184944,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 5.689075630252101,
+      "accept_rate": 0.5745937961595273,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.38817480719794345,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 6.689075630252101,
+      "speedup": 2.1226850598074716
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 8,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b8-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 336.6920805606926,
+      "fully_drained_e2e_tok_s": 178.7461371346132,
+      "t_prefill": 2.6363524310290813,
+      "t_decode": 3.017594004049897,
+      "ms_per_cycle": 75.43985010124743,
+      "emit_per_row": 4.233333333333333,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.8,
+      "accept_rate": 0.47549019607843135,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.28160919540229884,
+      "reuse_rate": 0.9,
+      "avg_verify_len": 7.8,
+      "speedup": 1.763131772723119
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 8,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b8-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 392.86276768835285,
+      "fully_drained_e2e_tok_s": 196.0009380751278,
+      "t_prefill": 2.6369042582809925,
+      "t_decode": 2.5861448096111417,
+      "ms_per_cycle": 63.07670267344248,
+      "emit_per_row": 4.198347107438017,
+      "gamma_outer": 3.097560975609756,
+      "avg_k_b": 5.710743801652892,
+      "accept_rate": 0.5600578871201157,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.3677581863979849,
+      "reuse_rate": 0.8925619834710744,
+      "avg_verify_len": 6.710743801652892,
+      "speedup": 2.057276865193195
+    },
+    {
+      "method": "lcs-plain",
+      "B": 16,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b16-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 281.3751278458579,
+      "fully_drained_e2e_tok_s": 165.04091916503833,
+      "t_prefill": 5.129596635699272,
+      "t_decode": 7.2216759799048305,
+      "ms_per_cycle": 56.86359039295142,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 16,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b16-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 437.92414313428685,
+      "fully_drained_e2e_tok_s": 206.65434170724177,
+      "t_prefill": 5.155026141554117,
+      "t_decode": 4.640073040500283,
+      "ms_per_cycle": 116.00182601250708,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.798319327731092,
+      "accept_rate": 0.48084054388133496,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.28982725527831094,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 7.798319327731092,
+      "speedup": 1.5563711920343903
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 16,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b16-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 511.62049923340487,
+      "fully_drained_e2e_tok_s": 224.25495877193026,
+      "t_prefill": 5.159434671513736,
+      "t_decode": 3.971693911589682,
+      "ms_per_cycle": 99.29234778974205,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 5.571428571428571,
+      "accept_rate": 0.5867269984917044,
+      "accept_head": 0.8263888888888888,
+      "accept_tail": 0.4026666666666667,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 6.571428571428571,
+      "speedup": 1.818286154679881
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 16,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b16-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 436.0749816562228,
+      "fully_drained_e2e_tok_s": 206.24613441163933,
+      "t_prefill": 5.154643289744854,
+      "t_decode": 4.659749116748571,
+      "ms_per_cycle": 116.49372791871428,
+      "emit_per_row": 4.233333333333333,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.8,
+      "accept_rate": 0.47549019607843135,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.28160919540229884,
+      "reuse_rate": 0.9,
+      "avg_verify_len": 7.8,
+      "speedup": 1.549799319487514
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 16,
+      "DET": 1,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b16-det1.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 496.1448409996103,
+      "fully_drained_e2e_tok_s": 221.1742258679742,
+      "t_prefill": 5.16235279571265,
+      "t_decode": 4.095578214153647,
+      "ms_per_cycle": 99.89215156472311,
+      "emit_per_row": 4.198347107438017,
+      "gamma_outer": 3.097560975609756,
+      "avg_k_b": 5.644628099173554,
+      "accept_rate": 0.5666178623718887,
+      "accept_head": 0.8197278911564626,
+      "accept_tail": 0.37532133676092544,
+      "reuse_rate": 0.8925619834710744,
+      "avg_verify_len": 6.644628099173554,
+      "speedup": 1.763286061557676
+    },
+    {
+      "method": "lcs-plain",
+      "B": 1,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b1-det0.json",
+      "graph_ms": 19.60550308227539,
+      "official_decode_tok_s": 50.85091226324036,
+      "fully_drained_e2e_tok_s": 43.77350367552147,
+      "t_prefill": 0.4068647772073746,
+      "t_decode": 2.497496991418302,
+      "ms_per_cycle": 19.665330641088993,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 1,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b1-det0.json",
+      "graph_ms": 23.44550323486328,
+      "official_decode_tok_s": 225.31461294121573,
+      "fully_drained_e2e_tok_s": 128.62294633454047,
+      "t_prefill": 0.4085997957736254,
+      "t_decode": 0.5636562956497073,
+      "ms_per_cycle": 23.48567898540447,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.75,
+      "accept_rate": 0.6358024691358025,
+      "accept_head": 0.9682539682539683,
+      "accept_tail": 0.42424242424242425,
+      "reuse_rate": 0.9583333333333334,
+      "avg_verify_len": 7.75,
+      "speedup": 4.430886348209991
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 1,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b1-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 223.939610108631,
+      "fully_drained_e2e_tok_s": 131.10849175142835,
+      "t_prefill": 0.4086209265515208,
+      "t_decode": 0.5671171797439456,
+      "ms_per_cycle": 23.629882489331067,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.708333333333333,
+      "accept_rate": 0.639751552795031,
+      "accept_head": 0.9682539682539683,
+      "accept_tail": 0.42857142857142855,
+      "reuse_rate": 0.9583333333333334,
+      "avg_verify_len": 7.708333333333333,
+      "speedup": 4.403846462957456
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 1,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b1-det0.json",
+      "graph_ms": 23.852031707763672,
+      "official_decode_tok_s": 231.0590269958057,
+      "fully_drained_e2e_tok_s": 130.47028133954984,
+      "t_prefill": 0.4082759954035282,
+      "t_decode": 0.5496431067585945,
+      "ms_per_cycle": 23.897526380808458,
+      "emit_per_row": 5.521739130434782,
+      "gamma_outer": 5.521739130434782,
+      "avg_k_b": 6.739130434782608,
+      "accept_rate": 0.6709677419354839,
+      "accept_head": 0.9666666666666667,
+      "accept_tail": 0.4842105263157895,
+      "reuse_rate": 0.9565217391304348,
+      "avg_verify_len": 7.739130434782608,
+      "speedup": 4.543852149587414,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 4,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.75,
+          16.0,
+          12.875,
+          9.875,
+          9.6875,
+          9.0,
+          8.625
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 1,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b1-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 228.58105653834207,
+      "fully_drained_e2e_tok_s": 132.67483847229238,
+      "t_prefill": 0.4083507312461734,
+      "t_decode": 0.5556083964183927,
+      "ms_per_cycle": 24.156886800799683,
+      "emit_per_row": 5.521739130434782,
+      "gamma_outer": 5.521739130434782,
+      "avg_k_b": 6.6521739130434785,
+      "accept_rate": 0.6797385620915033,
+      "accept_head": 0.9666666666666667,
+      "accept_tail": 0.4946236559139785,
+      "reuse_rate": 0.9565217391304348,
+      "avg_verify_len": 7.6521739130434785,
+      "speedup": 4.495122041371539,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 4,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.75,
+          16.0,
+          12.875,
+          9.875,
+          9.6875,
+          9.0,
+          8.625
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcs-plain",
+      "B": 2,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b2-det0.json",
+      "graph_ms": 21.820415496826172,
+      "official_decode_tok_s": 91.22005796318624,
+      "fully_drained_e2e_tok_s": 72.36602371945216,
+      "t_prefill": 0.7309903483837843,
+      "t_decode": 2.7844753190875053,
+      "ms_per_cycle": 21.925002512500043,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 2,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b2-det0.json",
+      "graph_ms": 26.72742462158203,
+      "official_decode_tok_s": 394.6582103158768,
+      "fully_drained_e2e_tok_s": 182.29312847704244,
+      "t_prefill": 0.7347232820466161,
+      "t_decode": 0.6435948833823204,
+      "ms_per_cycle": 26.816453474263348,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.75,
+      "accept_rate": 0.6358024691358025,
+      "accept_head": 0.937007874015748,
+      "accept_tail": 0.4416243654822335,
+      "reuse_rate": 0.9791666666666666,
+      "avg_verify_len": 7.75,
+      "speedup": 4.32644112630524
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 2,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b2-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 395.9808782795973,
+      "fully_drained_e2e_tok_s": 186.02459917746882,
+      "t_prefill": 0.7341601243242621,
+      "t_decode": 0.6414451152086258,
+      "ms_per_cycle": 26.726879800359406,
+      "emit_per_row": 5.291666666666667,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.25,
+      "accept_rate": 0.6866666666666666,
+      "accept_head": 0.937007874015748,
+      "accept_tail": 0.5028901734104047,
+      "reuse_rate": 0.9791666666666666,
+      "avg_verify_len": 7.25,
+      "speedup": 4.340940875518887
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 2,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b2-det0.json",
+      "graph_ms": 27.18720054626465,
+      "official_decode_tok_s": 388.2741902960263,
+      "fully_drained_e2e_tok_s": 180.9528579154017,
+      "t_prefill": 0.7341908868402243,
+      "t_decode": 0.6541768843308091,
+      "ms_per_cycle": 27.25737018045038,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.787234042553192,
+      "accept_rate": 0.6489028213166145,
+      "accept_head": 0.9444444444444444,
+      "accept_tail": 0.45595854922279794,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.787234042553192,
+      "speedup": 4.256456298818868,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 4,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.75,
+          16.0,
+          12.875,
+          9.875,
+          9.6875,
+          9.0,
+          8.625
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 2,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b2-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 389.49096632974806,
+      "fully_drained_e2e_tok_s": 184.52772528305596,
+      "t_prefill": 0.7343246452510357,
+      "t_decode": 0.6521332263946533,
+      "ms_per_cycle": 27.172217766443886,
+      "emit_per_row": 5.404255319148936,
+      "gamma_outer": 5.291666666666667,
+      "avg_k_b": 6.361702127659575,
+      "accept_rate": 0.6923076923076923,
+      "accept_head": 0.9444444444444444,
+      "accept_tail": 0.5086705202312138,
+      "reuse_rate": 0.9787234042553191,
+      "avg_verify_len": 7.361702127659575,
+      "speedup": 4.269795207616896,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 4,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.75,
+          16.0,
+          12.875,
+          9.875,
+          9.6875,
+          9.0,
+          8.625
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcs-plain",
+      "B": 4,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b4-det0.json",
+      "graph_ms": 25.69113540649414,
+      "official_decode_tok_s": 154.25140605507642,
+      "fully_drained_e2e_tok_s": 109.56753593818155,
+      "t_prefill": 1.3533780444413424,
+      "t_decode": 3.293324925005436,
+      "ms_per_cycle": 25.931692322877446,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 4,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 11,
+        "candidate": 623,
+        "reference": 260
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b4-det0.json",
+      "graph_ms": 31.57196807861328,
+      "official_decode_tok_s": 459.09808809699405,
+      "fully_drained_e2e_tok_s": 204.90899176034958,
+      "t_prefill": 1.3608745848760009,
+      "t_decode": 1.1065173596143723,
+      "ms_per_cycle": 31.61478170326778,
+      "emit_per_row": 4.379310344827586,
+      "gamma_outer": 3.6285714285714286,
+      "avg_k_b": 6.775862068965517,
+      "accept_rate": 0.49872773536895676,
+      "accept_head": 0.8372881355932204,
+      "accept_tail": 0.2953156822810591,
+      "reuse_rate": 0.9655172413793104,
+      "avg_verify_len": 7.775862068965517,
+      "speedup": 2.976297590007512,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 11,
+        "token": 623,
+        "cycle": 3,
+        "top_ids": [
+          623,
+          260,
+          967,
+          3860,
+          9180,
+          550,
+          6171,
+          2396
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          20.625,
+          18.75,
+          18.625,
+          17.375,
+          15.6875,
+          15.6875
+        ],
+        "margin": 0.125
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 11,
+        "token": 260,
+        "cycle": 10,
+        "top_ids": [
+          260,
+          623,
+          967,
+          3860,
+          9180,
+          550,
+          2396,
+          6171
+        ],
+        "top_logits": [
+          22.875,
+          22.875,
+          20.625,
+          18.75,
+          18.625,
+          17.5,
+          15.75,
+          15.6875
+        ],
+        "margin": 0.0
+      }
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 4,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b4-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 419.3917709189275,
+      "fully_drained_e2e_tok_s": 199.07659141861328,
+      "t_prefill": 1.359615401364863,
+      "t_decode": 1.2112779412418604,
+      "ms_per_cycle": 30.28194853104651,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.175,
+      "avg_k_b": 5.823529411764706,
+      "accept_rate": 0.5613275613275613,
+      "accept_head": 0.8286713286713286,
+      "accept_tail": 0.37346437346437344,
+      "reuse_rate": 0.8907563025210085,
+      "avg_verify_len": 6.823529411764706,
+      "speedup": 2.718884590064489,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 5,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.875,
+          16.75,
+          16.125,
+          12.8125,
+          10.0,
+          9.6875,
+          9.125,
+          8.6875
+        ],
+        "margin": 0.125
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 4,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 11,
+        "candidate": 623,
+        "reference": 260
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b4-det0.json",
+      "graph_ms": 32.03891372680664,
+      "official_decode_tok_s": 452.3873900230153,
+      "fully_drained_e2e_tok_s": 203.56550051795162,
+      "t_prefill": 1.3606364978477359,
+      "t_decode": 1.1229314003139734,
+      "ms_per_cycle": 32.08375429468496,
+      "emit_per_row": 4.305084745762712,
+      "gamma_outer": 3.6285714285714286,
+      "avg_k_b": 6.779661016949152,
+      "accept_rate": 0.4875,
+      "accept_head": 0.8047138047138047,
+      "accept_tail": 0.30019880715705766,
+      "reuse_rate": 0.9576271186440678,
+      "avg_verify_len": 7.779661016949152,
+      "speedup": 2.932792650599811,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 11,
+        "token": 623,
+        "cycle": 3,
+        "top_ids": [
+          623,
+          260,
+          967,
+          3860,
+          9180,
+          550,
+          6171,
+          2396
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          20.625,
+          18.75,
+          18.625,
+          17.375,
+          15.6875,
+          15.6875
+        ],
+        "margin": 0.125
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 11,
+        "token": 260,
+        "cycle": 10,
+        "top_ids": [
+          260,
+          623,
+          967,
+          3860,
+          9180,
+          550,
+          2396,
+          6171
+        ],
+        "top_logits": [
+          22.875,
+          22.875,
+          20.625,
+          18.75,
+          18.625,
+          17.5,
+          15.75,
+          15.6875
+        ],
+        "margin": 0.0
+      }
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 4,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 0,
+        "output_position": 26,
+        "candidate": 3,
+        "reference": 4
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b4-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 402.47760282699005,
+      "fully_drained_e2e_tok_s": 195.19025638266564,
+      "t_prefill": 1.3596303006634116,
+      "t_decode": 1.262182311154902,
+      "ms_per_cycle": 30.78493441841224,
+      "emit_per_row": 4.130081300813008,
+      "gamma_outer": 3.097560975609756,
+      "avg_k_b": 5.894308943089431,
+      "accept_rate": 0.5310344827586206,
+      "accept_head": 0.8135593220338984,
+      "accept_tail": 0.3372093023255814,
+      "reuse_rate": 0.8780487804878049,
+      "avg_verify_len": 6.894308943089431,
+      "speedup": 2.6092313394101767,
+      "candidate_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 3,
+        "cycle": 4,
+        "top_ids": [
+          3,
+          4,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.875,
+          16.875,
+          16.25,
+          12.9375,
+          10.0,
+          9.6875,
+          9.125,
+          8.625
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 0,
+        "output_position": 26,
+        "token": 4,
+        "cycle": 25,
+        "top_ids": [
+          4,
+          3,
+          1,
+          2,
+          9531,
+          198,
+          17872,
+          16506
+        ],
+        "top_logits": [
+          16.75,
+          16.625,
+          15.9375,
+          12.8125,
+          9.9375,
+          9.625,
+          9.0,
+          8.625
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcs-plain",
+      "B": 8,
+      "DET": 0,
+      "status": "complete",
+      "parity": true,
+      "first_difference": null,
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcs-plain-b8-det0.json",
+      "graph_ms": 33.30867385864258,
+      "official_decode_tok_s": 237.38288864998913,
+      "fully_drained_e2e_tok_s": 147.551612507534,
+      "t_prefill": 2.6257186057046056,
+      "t_decode": 4.280005227774382,
+      "ms_per_cycle": 33.70082856515261,
+      "emit_per_row": 1.0,
+      "gamma_outer": 1.0,
+      "avg_k_b": 0.0,
+      "accept_rate": null,
+      "accept_head": null,
+      "accept_tail": null,
+      "reuse_rate": null,
+      "avg_verify_len": 1.0,
+      "speedup": 1.0
+    },
+    {
+      "method": "lcsh-dflash-fixed",
+      "B": 8,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 69,
+        "candidate": 1032,
+        "reference": 1644
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-fixed-b8-det0.json",
+      "graph_ms": 42.69772720336914,
+      "official_decode_tok_s": 592.2331353643015,
+      "fully_drained_e2e_tok_s": 232.82920880935836,
+      "t_prefill": 2.6400963943451643,
+      "t_decode": 1.7155406698584557,
+      "ms_per_cycle": 42.88851674646139,
+      "emit_per_row": 4.233333333333333,
+      "gamma_outer": 3.175,
+      "avg_k_b": 6.833333333333333,
+      "accept_rate": 0.47317073170731705,
+      "accept_head": 0.8373702422145328,
+      "accept_tail": 0.2749529190207156,
+      "reuse_rate": 0.8833333333333333,
+      "avg_verify_len": 7.833333333333333,
+      "speedup": 2.4948434098698824,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1032,
+        "cycle": 24,
+        "top_ids": [
+          1032,
+          1644,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          22.875,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.625,
+          20.5,
+          18.875
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1644,
+        "cycle": 68,
+        "top_ids": [
+          1644,
+          1032,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.5,
+          20.5,
+          18.875
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dflash-cost",
+      "B": 8,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 69,
+        "candidate": 1032,
+        "reference": 1644
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dflash-cost-b8-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 646.5207126138297,
+      "fully_drained_e2e_tok_s": 243.35026679053303,
+      "t_prefill": 2.635357925668359,
+      "t_decode": 1.5714887119829655,
+      "ms_per_cycle": 40.294582358537575,
+      "emit_per_row": 4.198347107438017,
+      "gamma_outer": 3.2564102564102564,
+      "avg_k_b": 5.644628099173554,
+      "accept_rate": 0.5666178623718887,
+      "accept_head": 0.8184931506849316,
+      "accept_tail": 0.37851662404092073,
+      "reuse_rate": 0.9008264462809917,
+      "avg_verify_len": 6.644628099173554,
+      "speedup": 2.723535450641081,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1032,
+        "cycle": 23,
+        "top_ids": [
+          1032,
+          1644,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.5,
+          20.5,
+          19.0
+        ],
+        "margin": 0.125
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1644,
+        "cycle": 68,
+        "top_ids": [
+          1644,
+          1032,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.5,
+          20.5,
+          18.875
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dspark-fixed",
+      "B": 8,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 69,
+        "candidate": 1032,
+        "reference": 1644
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-fixed-b8-det0.json",
+      "graph_ms": 43.275264739990234,
+      "official_decode_tok_s": 600.7907640441163,
+      "fully_drained_e2e_tok_s": 234.22930991969284,
+      "t_prefill": 2.6380665339529514,
+      "t_decode": 1.6911045601591468,
+      "ms_per_cycle": 43.36165538869607,
+      "emit_per_row": 4.26890756302521,
+      "gamma_outer": 3.2564102564102564,
+      "avg_k_b": 6.831932773109243,
+      "accept_rate": 0.4784747847478475,
+      "accept_head": 0.8235294117647058,
+      "accept_tail": 0.2881679389312977,
+      "reuse_rate": 0.8823529411764706,
+      "avg_verify_len": 7.831932773109243,
+      "speedup": 2.530893306846377,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1032,
+        "cycle": 24,
+        "top_ids": [
+          1032,
+          1644,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          23.0,
+          22.0,
+          21.25,
+          21.125,
+          20.5,
+          20.5,
+          18.875
+        ],
+        "margin": 0.0
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1644,
+        "cycle": 68,
+        "top_ids": [
+          1644,
+          1032,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.5,
+          20.5,
+          18.875
+        ],
+        "margin": 0.125
+      }
+    },
+    {
+      "method": "lcsh-dspark-cost",
+      "B": 8,
+      "DET": 0,
+      "status": "complete",
+      "parity": false,
+      "first_difference": {
+        "row": 3,
+        "output_position": 69,
+        "candidate": 1032,
+        "reference": 1644
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full/lcsh-dspark-cost-b8-det0.json",
+      "graph_ms": null,
+      "official_decode_tok_s": 609.2163868337798,
+      "fully_drained_e2e_tok_s": 237.6226392994212,
+      "t_prefill": 2.640208632685244,
+      "t_decode": 1.6677164966240525,
+      "ms_per_cycle": 40.67601211278176,
+      "emit_per_row": 4.163934426229508,
+      "gamma_outer": 3.097560975609756,
+      "avg_k_b": 5.754098360655738,
+      "accept_rate": 0.5498575498575499,
+      "accept_head": 0.825503355704698,
+      "accept_tail": 0.3465346534653465,
+      "reuse_rate": 0.8934426229508197,
+      "avg_verify_len": 6.754098360655738,
+      "speedup": 2.5663871153410858,
+      "candidate_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1032,
+        "cycle": 25,
+        "top_ids": [
+          1032,
+          1644,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.0,
+          21.125,
+          21.0,
+          20.625,
+          20.5,
+          19.0
+        ],
+        "margin": 0.125
+      },
+      "plain_logits": {
+        "row": 3,
+        "output_position": 69,
+        "token": 1644,
+        "cycle": 68,
+        "top_ids": [
+          1644,
+          1032,
+          3875,
+          3300,
+          10366,
+          1249,
+          2959,
+          1046
+        ],
+        "top_logits": [
+          23.0,
+          22.875,
+          22.125,
+          21.125,
+          21.0,
+          20.5,
+          20.5,
+          18.875
+        ],
+        "margin": 0.125
+      }
+    }
+  ],
+  "raw_root": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-8-gpu5/gate3-full",
+  "launcher_exit": 2,
+  "excluded": [
+    "lcs-plain-b16-det0: post-worker external occupancy"
+  ],
+  "idle_evidence": [
+    {
+      "name": "lcs-plain-b1-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302510.7196126,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 17, 56.04 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302544.160064,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.45 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b1-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302544.418042,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302573.2413728,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b1-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302573.5162432,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302611.484974,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.77 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b1-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302611.7474256,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302640.2845466,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.61 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b1-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302640.5426342,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 21, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302674.6226833,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.45 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b2-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302674.884706,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 22, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302709.6851127,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b2-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302709.9484646,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 80.84 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302741.4703088,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.28 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b2-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302741.729652,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302776.9073255,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b2-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302777.1695054,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.85 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302807.6911666,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.77 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b2-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302807.957217,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302843.144175,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 78.04 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b4-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302843.4276292,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.77 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302881.5975049,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b4-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302881.8616009,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.46 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302916.0852766,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b4-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302916.3459036,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302956.3855584,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 26, 78.46 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b4-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302956.6466138,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.46 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796302990.7047117,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b4-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796302991.0207295,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 79.32 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303031.278892,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 26, 78.97 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b8-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303031.5484293,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 26, 78.72 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303075.2097754,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.98 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b8-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303075.5290043,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.32 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303119.5067368,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.05 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b8-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303119.7722244,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 360 MHz, 27, 78.97 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303167.603344,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 81.09 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b8-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303167.8751104,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303208.4985583,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 29, 80.84 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b8-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303208.7634883,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 81.18 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303255.4932387,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 44 %, 1410 MHz, 29, 80.25 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b16-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303255.7684767,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 29, 80.25 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303312.4395607,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 80.57 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b16-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303312.7091136,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 80.57 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303365.7166915,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 79.98 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b16-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303365.987022,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 82.04 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303427.866216,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 80.57 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b16-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303428.170947,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 80.57 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303481.6121469,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 81.44 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b16-det1",
+      "returncode": 0,
+      "before": {
+        "time": 1796303481.882125,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 81.44 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303543.9604218,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 79.98 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b1-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303544.239005,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 79.98 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303579.7553415,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b1-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303580.0223389,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303610.6441755,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b1-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303610.9495392,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.54 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303645.920078,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 78.54 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b1-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303646.2236047,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 78.46 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303677.0141072,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b1-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303677.2833543,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 77.53 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303712.0344427,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b2-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303712.3045743,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 23, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303750.69846,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 26, 78.54 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b2-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303750.966322,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 26, 78.54 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303787.3047574,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b2-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303787.5802495,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.12 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303858.952926,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 80.25 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b2-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303859.2536156,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 78.04 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303892.8036547,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 78.64 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b2-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303893.0792947,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 24, 78.64 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303932.180429,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.81 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b4-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303932.45672,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 25, 78.20 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796303976.1172643,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 80.25 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b4-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796303976.4017234,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304014.574376,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.32 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b4-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304014.8458614,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.32 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304095.812493,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 27, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b4-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304096.080206,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 27, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304134.8500214,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b4-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304135.1370225,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 27, 79.65 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304182.8011541,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 80.33 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b8-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304183.077239,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 28, 80.66 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304239.0076401,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 55 %, 1410 MHz, 31, 81.44 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-fixed-b8-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304239.7212973,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 81.44 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304293.512948,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 47 %, 1410 MHz, 32, 81.36 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dflash-cost-b8-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304293.7938757,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 81.77 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304377.5987568,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 52 %, 1410 MHz, 31, 80.84 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-fixed-b8-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304377.880304,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 80.84 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304428.4784899,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 81.44 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcsh-dspark-cost-b8-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304428.7606413,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 80.84 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304484.8868825,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 31, 83.29 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      }
+    },
+    {
+      "name": "lcs-plain-b16-det0",
+      "returncode": 0,
+      "before": {
+        "time": 1796304485.2007923,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 375 MHz, 31, 59.95 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "after": {
+        "time": 1796304580.6747122,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 6761 MiB, 81920 MiB, 0 %, 1410 MHz, 32, 80.93 W",
+        "memory_used_mib": 6761,
+        "utilization": 0,
+        "selected_compute_apps": "498999"
+      }
+    }
+  ]
+}

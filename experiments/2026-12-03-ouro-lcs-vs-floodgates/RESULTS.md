@@ -1,6 +1,8 @@
 # Current status: Gate2 passed; Gate3/full matrix incomplete
 
-Current candidate `b765170` (round8/10; implementation repair in `1074797`).
+Current candidate `cb8c593` (round9/10; implementation repair in `1074797`).
+Round9 CPU and complete GPU unit checks pass; full-model regression is running.
+The quick quality numbers below remain explicitly round8 evidence.
 All current quick results below use A13 GPU5, UUID
 `GPU-59f5ff86-90f7-34a8-f400-c047533e8548`. GPU3 and4 were occupied before
 round6, so the user's authorized fallback selected GPU5. Historical A10/A12/GPU3
@@ -30,12 +32,21 @@ B4 references4.096774 and4.163934. Current B4 row-cycle counts are Base
 [24,23,32,40] andDSpark[23,24,33,40]. The outer-loop gamma is3.175 for both;
 it is not the active-row emit metric.
 
-The quick launcher exits5 on the additional DSpark>=Base ranking criterion at
-B4. Full Gate3 and Phase4 are held pending the user's clarification. DSpark is
-not claimed uniformly superior: original e46 B8 has Base4.251046 vsDS4.198347,
-andB16 Base4.163934 vsDS4.113360. Their B4 input IDs match this fixture; output
-rows0–2 agree with currentDET1, while row3 first differs atindex10 (e46ID665,
-currentID511), an already documented target BF16 boundary.
+The initial quick launcher exited5 on a DSpark>=Base ranking condition. The user
+explicitly released that condition; it has been removed. Full round8 DET1 then
+passed all20 hybrid cells; DET0 B1/2/4/8 completed, but external GPU5 workloads
+blocked B16. See `gate3-round8-full-partial.json`; the contaminated B16 AR cell
+is excluded. GPU4/6 also had external jobs during migration checks, so valid
+round9 unit windows and the current full regression use GPU5. No cross-card
+performance ratios are reported.
+
+Round9 skips MQ prefix/private-tail work for width=0 rows. All280 paired GPU
+attention cases preserve active outputs bitwise in both DET modes; poisoned
+inactive KV yields finite zero speculative outputs. Half-active B2/4/8/16
+attention microbench speedups are1.768/1.773/1.635/1.689x; full-active overhead
+is below1% for this kernel. Full-model speedup remains to be measured. The
+complete DFlash/DSpark GPU suite also passes. `round9-unit-summary.json` records
+all evidence; invalid GPU4 timing is excluded.
 
 B4 DET0 native LCSH first diverges from paired AR atrow3/index11: AR IDs260/623
 both have logit22.875; LCSH ID623 has23.0 andID260 has22.875. Both checkpoints
@@ -76,8 +87,8 @@ LCSH row-cycle (the e46 convention). For example BaseB1 actual63.58% and nominal
 61.31% describe the same103 accepted drafts/24cycles. The CSV includes both.
 
 Gate3 all-five-batch repaired-candidate validation/profile and the full native
-Floodgates/LCS/LCSH paired matrix are still required. Rounds9–10 remain available;
-no new algorithm iteration has been started afterround8.
+Floodgates/LCS/LCSH paired matrix are still required. Round9 is active;
+round10 remains available. Full same-card final results are not yet complete.
 
 ## Historical Gate1 and Gate2 archive
 

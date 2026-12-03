@@ -1,0 +1,213 @@
+{
+  "raw_root": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5",
+  "attention": {
+    "checks": 280,
+    "records": [
+      {
+        "B": 1,
+        "active_rows": 1,
+        "pattern": "full",
+        "baseline_ms": 0.02160640060901642,
+        "skip_idle_ms": 0.02181120067834854,
+        "speedup": 0.9906103257517858
+      },
+      {
+        "B": 1,
+        "active_rows": 1,
+        "pattern": "alternating",
+        "baseline_ms": 0.021299199759960176,
+        "skip_idle_ms": 0.021196800470352172,
+        "speedup": 1.0048308842530846
+      },
+      {
+        "B": 1,
+        "active_rows": 1,
+        "pattern": "last_only",
+        "baseline_ms": 0.02170879989862442,
+        "skip_idle_ms": 0.02181120067834854,
+        "speedup": 0.9953051287164685
+      },
+      {
+        "B": 1,
+        "active_rows": 0,
+        "pattern": "empty",
+        "baseline_ms": 0.021299199759960176,
+        "skip_idle_ms": 0.008396799862384795,
+        "speedup": 2.5365853788387116
+      },
+      {
+        "B": 2,
+        "active_rows": 2,
+        "pattern": "full",
+        "baseline_ms": 0.0392192006111145,
+        "skip_idle_ms": 0.0392192006111145,
+        "speedup": 1.0
+      },
+      {
+        "B": 2,
+        "active_rows": 1,
+        "pattern": "alternating",
+        "baseline_ms": 0.03819519877433777,
+        "skip_idle_ms": 0.02160640060901642,
+        "speedup": 1.7677724052935866
+      },
+      {
+        "B": 2,
+        "active_rows": 1,
+        "pattern": "last_only",
+        "baseline_ms": 0.03891200125217438,
+        "skip_idle_ms": 0.024166400730609893,
+        "speedup": 1.6101694946607115
+      },
+      {
+        "B": 2,
+        "active_rows": 0,
+        "pattern": "empty",
+        "baseline_ms": 0.03840000033378601,
+        "skip_idle_ms": 0.011059200018644333,
+        "speedup": 3.47222224655027
+      },
+      {
+        "B": 4,
+        "active_rows": 4,
+        "pattern": "full",
+        "baseline_ms": 0.0562175989151001,
+        "skip_idle_ms": 0.0562175989151001,
+        "speedup": 1.0
+      },
+      {
+        "B": 4,
+        "active_rows": 2,
+        "pattern": "alternating",
+        "baseline_ms": 0.055193597078323366,
+        "skip_idle_ms": 0.03112959861755371,
+        "speedup": 1.7730263006732176
+      },
+      {
+        "B": 4,
+        "active_rows": 1,
+        "pattern": "last_only",
+        "baseline_ms": 0.0549888014793396,
+        "skip_idle_ms": 0.019968000054359437,
+        "speedup": 2.753846220434799
+      },
+      {
+        "B": 4,
+        "active_rows": 0,
+        "pattern": "empty",
+        "baseline_ms": 0.054681599140167236,
+        "skip_idle_ms": 0.008294399827718735,
+        "speedup": 6.592592625861718
+      },
+      {
+        "B": 8,
+        "active_rows": 8,
+        "pattern": "full",
+        "baseline_ms": 0.09779199957847595,
+        "skip_idle_ms": 0.09850879907608032,
+        "speedup": 0.9927234977552537
+      },
+      {
+        "B": 8,
+        "active_rows": 4,
+        "pattern": "alternating",
+        "baseline_ms": 0.0954367995262146,
+        "skip_idle_ms": 0.05836799740791321,
+        "speedup": 1.6350877837942717
+      },
+      {
+        "B": 8,
+        "active_rows": 1,
+        "pattern": "last_only",
+        "baseline_ms": 0.09410560131072998,
+        "skip_idle_ms": 0.026111999154090883,
+        "speedup": 3.6039217355744575
+      },
+      {
+        "B": 8,
+        "active_rows": 0,
+        "pattern": "empty",
+        "baseline_ms": 0.09215999841690063,
+        "skip_idle_ms": 0.009216000139713288,
+        "speedup": 9.99999967662411
+      },
+      {
+        "B": 16,
+        "active_rows": 16,
+        "pattern": "full",
+        "baseline_ms": 0.1751039981842041,
+        "skip_idle_ms": 0.17612799406051635,
+        "speedup": 0.9941860697285838
+      },
+      {
+        "B": 16,
+        "active_rows": 8,
+        "pattern": "alternating",
+        "baseline_ms": 0.17100800275802613,
+        "skip_idle_ms": 0.10127359628677368,
+        "speedup": 1.6885744066379103
+      },
+      {
+        "B": 16,
+        "active_rows": 1,
+        "pattern": "last_only",
+        "baseline_ms": 0.16824320554733277,
+        "skip_idle_ms": 0.034406399726867674,
+        "speedup": 4.889881152428542
+      },
+      {
+        "B": 16,
+        "active_rows": 0,
+        "pattern": "empty",
+        "baseline_ms": 0.16650240421295165,
+        "skip_idle_ms": 0.010956799983978272,
+        "speedup": 15.196262088969592
+      }
+    ]
+  },
+  "hybrid_log": "PASS ragged masks/exact fixed equivalence/poison/storage/commit DET 1\nPASS ragged masks/exact fixed equivalence/poison/storage/commit DET 0\nPASS DFlash dual context/noncausal/poison/inactive\nPASS ordinary residual and masked GEMM\nPASS fused greedy/confidence and tie handling\nPASS full checkpoint numerical + graph + append dflash relative_rms 0.007464357186108828 cosine 0.9999721050262451\nPASS full checkpoint numerical + graph + append dspark relative_rms 0.006670041475445032 cosine 0.9999778270721436\nPASS all hybrid GPU checks\n",
+  "workers": [
+    {
+      "before": {
+        "time": 1796305268.876447,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 20, 56.76 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "external": [],
+      "returncode": 0,
+      "after": {
+        "time": 1796305277.2939856,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 390 MHz, 20, 56.97 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/attempt-2"
+    },
+    {
+      "before": {
+        "time": 1796305315.2821176,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 19, 56.36 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "external": [],
+      "returncode": 0,
+      "after": {
+        "time": 1796305348.8085575,
+        "host": "a13.mit.edu",
+        "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n5, GPU-59f5ff86-90f7-34a8-f400-c047533e8548, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1140 MHz, 19, 62.60 W",
+        "memory_used_mib": 4,
+        "utilization": 0,
+        "selected_compute_apps": ""
+      },
+      "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-9-gpu5/attempt-3"
+    }
+  ]
+}
