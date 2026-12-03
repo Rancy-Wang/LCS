@@ -33,3 +33,17 @@ GPU execution is **NOT RUN**: A10 is occupied by an unrelated eight-GPU Raven
 training job. Real-model DET0/DET1 parity, profile and speed remain unverified.
 LCSH and its two checkpoints/fixed/cost variants have not been implemented;
 Phase 3 is held behind Gate 2. The full requested matrix is incomplete.
+
+## A12 Gate 2 archive (superseded as final comparison host)
+
+Candidate `0b7c696`, round5/10. The user reserved A10/A12 on 2026-12-03 and requested A11/A13; final comparisons must be rerun on one newly selected card. Full compact evidence: [gate2-a12-archived.json](gate2-a12-archived.json).
+
+| B | A12 DET0 AR tok/s | LCS tok/s | Speedup | DET0 parity |
+|---|---:|---:|---:|---|
+|1|50.925|158.278|3.108x|PASS|
+|2|91.202|280.888|3.080x|PASS|
+|4|153.957|386.884|2.513x|Mismatch, first divergence at BF16 tie|
+|8|236.821|559.498|2.363x|Mismatch, first divergence at BF16 tie|
+|16|325.214|780.004|2.398x|Mismatch, first divergence at BF16 tie|
+
+Round4 DET1 all five batches pass; round5 DET1 B1/2/4/8 pass, B16 interrupted by host migration. Fast and DET unit checks pass (126 masks, poisoned branches, exact DET verifier, accepted-only commits). Gate2 is not claimed complete on the newly selected host. LCSH/Gate3/final full matrix remain pending.
