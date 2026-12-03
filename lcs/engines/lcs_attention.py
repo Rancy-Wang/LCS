@@ -63,9 +63,9 @@ def _split(Q, KC, VC, K0, V0, VK, VV, VK0, VV0, SK, SV, LENS, WIDTH, BASE, START
         p = tl.exp(scores - safe[:, None])
         den = den * alpha + tl.sum(p, 1)
         if SHALLOW:
-            pv = tl.dot(tl.where(rq[:, None] == W, 0., p).to(tl.bfloat16), v)
-            pv0 = tl.dot(tl.where(rq[:, None] == W, p, 0.).to(tl.bfloat16), v0)
-            acc = acc * alpha[:, None] + tl.where(rq[:, None] == W, pv0, pv)
+            av = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
+            av0 = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v0)
+            acc = tl.where(rq[:, None] == W, av0, av)
         else:
             acc = acc * alpha[:, None] + tl.dot(p.to(tl.bfloat16), v)
         m = nm

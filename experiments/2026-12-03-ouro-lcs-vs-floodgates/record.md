@@ -89,3 +89,14 @@
 4. Success: all 63 mask cases, exact DET verifier and accepted-only commit pass; then full model DET1/DET0 checks and profile.
 5. Risks: pipeline depth can affect performance; no block shape or arithmetic change planned. Profile before further optimization.
 6. Validation: local syntax/diff; Git test push/A12 pull; GPU0 pre/post 0 MiB; attention check and bench_lcs.py --gpu 0 --profile, >=2 repeats, logs a12-round-3. Round budget now 3/10; no Phase 3 before Gate 2.
+
+## Round 3/10 conclusion — launch repaired, DET unit parity failed
+- Candidate acac14ba7128958d8d9e3a96a52e6e54f3325b2a, local syntax/diff and push/pull exit 0. First preflight found transient 523 MiB and did not launch; follow-up all GPUs 0 MiB, no compute processes. Retry attention check ran and exited 1 at (L=256, ut=1, shallow=True), exact DET comparison. All launches now fit. GPU0 returned to 0 MiB. Logs a12-round-3/attention-status-retry.txt and det-diagnosis.txt.
+
+## Round 4/10 — preserve deterministic accumulator order
+1. Purpose: restore exact verifier attention arithmetic in shallow variant.
+2. Steps: compute each source's full `acc * alpha + dot(p, v)` separately, then select the speculative lane; common verifier expression matches official CacheAttention.
+3. Scope: shallow accumulator in lcs_attention.py and record only.
+4. Success: strict existing mask/reference/DET/commit test, followed by full Gate 2 matrix.
+5. Risks: Triton scheduling and register/shared pressure; retain shallow num_stages=1 and verify launch. No tolerance relaxation.
+6. Validation: AST/diff, test-only Git sync, A12 GPU0 pre/post 0 MiB, attention check and paired bench_lcs with profile, logs a12-round-4. Budget 4/10.
