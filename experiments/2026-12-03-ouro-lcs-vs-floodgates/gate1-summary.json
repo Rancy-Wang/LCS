@@ -1,0 +1,77 @@
+{
+  "rows": [
+    {
+      "B": 1,
+      "status": "PASS",
+      "parity": true,
+      "first_difference": null,
+      "fg_plain_tok_s": 50.64149861850689,
+      "lcs_plain_tok_s": 50.64167072849996,
+      "paired_deviation_pct": 0.0003398595969095197,
+      "historical_reference": 51.0,
+      "fg_historical_deviation_pct": -0.7029438852806158,
+      "lcs_historical_deviation_pct": -0.7026064147059641,
+      "lcs_fully_drained_e2e_tok_s": 43.617955661969795
+    },
+    {
+      "B": 2,
+      "status": "PASS",
+      "parity": true,
+      "first_difference": null,
+      "fg_plain_tok_s": 90.82626192669417,
+      "lcs_plain_tok_s": 90.83101682168324,
+      "paired_deviation_pct": 0.005235154335547776,
+      "historical_reference": 91.5,
+      "fg_historical_deviation_pct": -0.7363257631757714,
+      "lcs_historical_deviation_pct": -0.7311291566303391,
+      "lcs_fully_drained_e2e_tok_s": 72.08411333017884
+    },
+    {
+      "B": 4,
+      "status": "PASS",
+      "parity": true,
+      "first_difference": null,
+      "fg_plain_tok_s": 153.5739727912336,
+      "lcs_plain_tok_s": 153.5444457624422,
+      "paired_deviation_pct": -0.019226583941756026,
+      "historical_reference": 154.5,
+      "fg_historical_deviation_pct": -0.5993703616611112,
+      "lcs_historical_deviation_pct": -0.6184817071571591,
+      "lcs_fully_drained_e2e_tok_s": 109.17564529243063
+    },
+    {
+      "B": 8,
+      "status": "PASS",
+      "parity": true,
+      "first_difference": null,
+      "fg_plain_tok_s": 236.3799040443403,
+      "lcs_plain_tok_s": 236.37650280061666,
+      "paired_deviation_pct": -0.0014388886980021276,
+      "historical_reference": 237.1,
+      "fg_historical_deviation_pct": -0.30370980837608474,
+      "lcs_historical_deviation_pct": -0.305144327027973,
+      "lcs_fully_drained_e2e_tok_s": 147.5365138338452
+    },
+    {
+      "B": 16,
+      "status": "PASS",
+      "parity": true,
+      "first_difference": null,
+      "fg_plain_tok_s": 324.38653337702397,
+      "lcs_plain_tok_s": 324.36825633684043,
+      "paired_deviation_pct": -0.005634339993487725,
+      "historical_reference": 325.2,
+      "fg_historical_deviation_pct": -0.25014348800000974,
+      "lcs_historical_deviation_pct": -0.2557637340589003,
+      "lcs_fully_drained_e2e_tok_s": 179.67104869698736
+    }
+  ],
+  "b1_vs_legacy": {
+    "single_tok_s": 50.62795046687236,
+    "batch_tok_s": 50.64167072849996,
+    "speedup": 1.0002710017194272,
+    "status": "PASS",
+    "token_parity": false
+  },
+  "gate1_pass": true
+}
