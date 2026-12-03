@@ -1,6 +1,32 @@
-# Read-only design review before Gate 1
+# Implementation evidence and original design review
 
-These are design constraints, not claims of implemented or validated behavior.
+The design review below was written before Gate 1. Final validated behavior is summarized here; historical constraints are retained for context.
+
+## Final validated implementation (round11/20 delivery)
+
+- Inference candidate `2d4da09`; the round11 launcher `c69ef94` does not change
+  the inference tree or timed worker. Full results and limitations are in
+  [RESULTS.md](RESULTS.md), with same-UUID per-B evidence.
+- Hybrid ut0 computes the full verifier logits and early pivot; ut1 refines the
+  chain; ut2 appends only and projects the speculative lane; ut3 completes exact
+  verification. Reuse requires a matching ancestor/prefix and correction;
+  rejected verifier suffixes are never fallback head tokens.
+- DFlash head context has three slots. Five-layer draft inference uses static
+  context KV and private head KV, fused norm/GEMM and dual-context attention,
+  all captured in graphs. Large GEMMs dispatch through Floodgates configuration
+  or cuBLAS; masking does not force every shape through the small-M kernel.
+- Cost mode calibrates total-token buckets at Lcal=2048, zeros finished rows and
+  scores expected output against measured bucket cost. Ragged graphs use the
+  same accepted-prefix ownership contract as fixed graphs.
+- Round9 skips inactive-row MQ traversal; round10 fuses RoPE with private KV
+  stores. The latter passed 236 bitwise/poison/slot checks and 20 CUDA Graph/Event
+  comparisons, removing 192 separate store launches per hybrid cycle.
+- DET1 is strictly paired across all five batches. DET0 is not universally
+  identical: first-logit differences of 1–2 BF16 ULP are recorded alongside
+  cache/mask/state tests. The measurements do not prove a global performance
+  optimum outside the specified fixture and hardware.
+
+## Original pre-Gate1 review
 
 ## Evidence boundaries
 

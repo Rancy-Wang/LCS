@@ -1,0 +1,97 @@
+{
+  "ledger": {
+    "git": {
+      "head": "c69ef9416ab330dad488cec1580b1d14d96ccaf9",
+      "branch": "test",
+      "status": "",
+      "remote": "origin\tgit@github.com:Rancy-Wang/LCS.git (fetch)\norigin\tgit@github.com:Rancy-Wang/LCS.git (push)"
+    },
+    "entries": [
+      {
+        "name": "lcs-plain-b2-det0",
+        "before": {
+          "time": 1796315825.5727365,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n3, GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 26, 55.88 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        },
+        "command": [
+          "/homes/ruoxi07/experiments/loopspec/tp2-20261106/environment/venv/bin/python",
+          "/homes/ruoxi07/repo/LCS/benchmarks/bench_ouro_2k.py",
+          "worker",
+          "--method",
+          "lcs-plain",
+          "--batch",
+          "2",
+          "--det",
+          "0",
+          "--gpu",
+          "3",
+          "--repeats",
+          "2",
+          "--output",
+          "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-11-launcher-smoke/lcs-plain-b2-det0.json",
+          "--diagnostics",
+          "--profile"
+        ],
+        "pid": 869211,
+        "external": [],
+        "monitor_error": null,
+        "returncode": 0,
+        "after": {
+          "time": 1796315866.5667064,
+          "host": "a13.mit.edu",
+          "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n3, GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 1410 MHz, 34, 77.17 W",
+          "memory_used_mib": 4,
+          "utilization": 0,
+          "selected_compute_apps": ""
+        }
+      }
+    ]
+  },
+  "summary": {
+    "method": "lcs-plain",
+    "B": 2,
+    "DET": 0,
+    "status": "complete",
+    "parity": true,
+    "first_difference": null,
+    "raw": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a13-round-11-launcher-smoke/lcs-plain-b2-det0.json",
+    "graph_ms": 21.84294319152832,
+    "host": "a13.mit.edu",
+    "gpu": 3,
+    "uuid": "GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8",
+    "git": "c69ef9416ab330dad488cec1580b1d14d96ccaf9",
+    "official_decode_tok_s": 91.17019262086889,
+    "fully_drained_e2e_tok_s": 72.29015812076739,
+    "t_prefill": 0.7332747234031558,
+    "t_decode": 2.785998282022774,
+    "ms_per_cycle": 21.93699434663602,
+    "emit_per_row": 1.0,
+    "gamma_outer": 1.0,
+    "avg_k_b": 0.0,
+    "accept_rate": null,
+    "accept_head": null,
+    "accept_tail": null,
+    "reuse_rate": null,
+    "avg_verify_len": 1.0,
+    "speedup": 1.0
+  },
+  "csv_matches_json": true,
+  "preservation_returncode": 2,
+  "preservation_stderr": "usage: bench_matrix.py [-h] --output OUTPUT [--gpu GPU] [--uuid UUID]\n                       [--idle-memory-mib IDLE_MEMORY_MIB] [--batches BATCHES]\n                       [--dets DETS] [--methods METHODS] [--repeats REPEATS]\n                       [--profile] [--cycle-trace] [--quality-gate]\n                       {gate3,final}\nbench_matrix.py: error: Output directory is not empty; preserve it and use a fresh path for the affected batch/card\n",
+  "output_hashes_unchanged": true,
+  "lcs_tree": "3b31afad48fe746e3c54c486282231486a16b78d",
+  "worker_blob": "5329365adeb88ac0e6c0086fab677ed2d9787518",
+  "current_gpu3": {
+    "time": 1796315964.4824824,
+    "host": "a13.mit.edu",
+    "gpu": "index, uuid, name, memory.used [MiB], memory.total [MiB], utilization.gpu [%], clocks.current.sm [MHz], temperature.gpu, power.draw [W]\n3, GPU-5c246b45-e69d-f105-7e30-c7a2d2b4f4c8, NVIDIA A100-SXM4-80GB, 4 MiB, 81920 MiB, 0 %, 210 MHz, 28, 56.21 W",
+    "memory_used_mib": 4,
+    "utilization": 0,
+    "selected_compute_apps": ""
+  },
+  "raw_audit": "/homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round11-smoke-audit.json"
+}
