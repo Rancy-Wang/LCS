@@ -69,3 +69,12 @@
 - GPU commands ready after a fresh 0 MiB preflight (same Python/compat environment): `CUDA_VISIBLE_DEVICES=6 PYTHONDONTWRITEBYTECODE=1 <python> benchmarks/check_lcs_attention.py`; then `<python> benchmarks/bench_lcs.py --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/round-2 --profile`. Preserve logs and record exit codes. Do not use GPU6 until it is actually free.
 - User asked asynchronously whether to wait for A10 or authorize A11>A12>A13 with a new same-card baseline; no answer received at this record update. Default remains the explicitly requested A10. No automatic GPU watcher/job has been launched while blocked.
 - Budget: round 1 complete; round 2 candidate implemented, CPU/offline checks passed, GPU validation pending. Resume this same round for unchanged-candidate GPU tests; do not reset the count. Total entered 2/10.
+
+## A12 continuation — same round 2/10
+- User explicitly authorized A12 fallback. A10 skipped: user-confirmed full 8-GPU six-epoch Raven DFlash training (`2026-12-03-specforge-full-dflash-2k/full-raven-a10`); A11 skipped: user-confirmed 2155–2445 MiB on every GPU. No other job touched.
+- Switch verified at 2026-12-03T10:33:23+00:00 (18:33:23 Asia/Singapore). A12 persistent session 32060, shell PID 603253, ControlPath /tmp/lcs-01a23b42-a12.sock, SSH_CONNECTION source X5 18.25.6.221. Reuses X5 master /tmp/lcs-01a23b42-x5.sock.
+- First IP connection failed host-key lookup (exit 255); used existing verified a12.mit.edu host-key alias with IP tunnel, retaining host-key validation. No global SSH changes.
+- Selected A12 GPU0: GPU-5a664f81-ad65-8947-c6c2-cbb7b4b50d4e, NVIDIA A100-SXM4-80GB. All eight GPUs 0 MiB / 0%, empty compute process list; host available RAM 1.9 TiB, swap 426 MiB used.
+- Shared clean test HEAD 63adabdc6713eb4700bf2f35eaff1db11a191d06; Floodgates reference commit and fixture SHA match immutable constraints. Model and Python paths visible. Existing compat CUDA environment reused.
+- Raw preflight: /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a12-round-2/preflight.txt.
+- Same unchanged round-2 code candidate: GPU attention test, then `benchmarks/bench_lcs.py --gpu 0 --output /homes/ruoxi07/experiments/lcs/2026-12-03-ouro-lcs-vs-floodgates/a12-round-2 --profile`. Every worker checks GPU0 before/after. A10 Gate 1 stays archived; final speedups will use A12 same-card paired baselines only.
