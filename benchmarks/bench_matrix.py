@@ -31,6 +31,7 @@ def main():
     p.add_argument('--profile',action='store_true')
     p.add_argument('--cycle-trace',action='store_true')
     p.add_argument('--quality-gate',action='store_true')
+    p.add_argument('--dflash2-base',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash2')
     a=p.parse_args();assert a.repeats>=2
     state=git_state(ROOT);assert state['branch']=='test' and not state['status'],state
     if a.output.resolve().is_relative_to(ROOT.resolve()):
@@ -51,7 +52,8 @@ def main():
             before=gpu_snapshot(a.gpu)
             assert a.uuid in before['gpu'] and idle_ok(before,a.idle_memory_mib),before
             cmd=[sys.executable,str(ROOT/'benchmarks/bench_ouro_2k.py'),'worker','--method',method,
-                 '--batch',str(B),'--det',str(det),'--gpu',str(a.gpu),'--repeats',str(a.repeats),'--output',str(dest)]
+                 '--batch',str(B),'--det',str(det),'--gpu',str(a.gpu),'--repeats',str(a.repeats),'--output',str(dest),
+                 '--dflash2-base',a.dflash2_base]
             if det==0:cmd+=['--diagnostics']
             if a.cycle_trace:cmd+=['--cycle-trace']
             if a.profile and det==0:cmd+=['--profile']

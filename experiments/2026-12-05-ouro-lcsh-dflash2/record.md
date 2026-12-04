@@ -1,0 +1,44 @@
+# Ouro LCSH + DFlash2 (`Ouro-2.6B-Thinking-DFlash2`) 实验记录
+
+## 任务元信息
+- 仓库：`/Users/x.puppet/Desktop/Undergraduate/Project/LoopSpec/LCS`（远端 `/homes/ruoxi07/repo/LCS`），开发分支 `test`（基线 `cbc4384`），严禁改动 `main`。
+- 目标模型：`/homes/ruoxi07/models/Ouro-2.6B-Thinking`（完整 4 轮，BF16，48 层）。
+- 新草拟模型：`/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash2`（`DFlash2DraftModel`，full epoch `13961` 步，`block_size=8`，`conv_kernel_size=2`，`conv_group_size=16`，`selector_rank=256`，`selector_top_k=16`，`sliding_window=2048`，`model.safetensors` SHA256 `82de99a05300009e2c8c4d2d75de1cc57d633c81d04b3c74028304b7db44d49e`）。
+- 对照基线：同卡配对 `fg-plain`、`fg-fixed`、`fg-cost (B>=2)`、`lcs-plain`、`lcsh-dflash-fixed`、`lcsh-dflash-cost`、`lcsh-dflash2-fixed`、`lcsh-dflash2-cost`。
+- 预算跟踪：本独立任务从 `1/10` 起算。
+
+## 六项修改计划（Round 1/10 启动前制定）
+
+1. **修改目的**：在 `Rancy-Wang/LCS`（`test` 分支）的 `LCSHEngine` 中原生支持 `Ouro-2.6B-Thinking-DFlash2`（含分组动态因果卷积 `attention_conv`/`mlp_conv`、`sliding_window=2048` 滑动窗口注意力与 `candidate_selector` 低秩路径选择器），并在 A10 空闲 GPU 上完成 `B=1/2/4/8/16`、`L=2048` 严格同卡配对评测，与 Floodgates 及原 DFlash1 对比吞吐、接受长度与接受率。
+2. **修改步骤**：
+   1. 建立本任务记录 `record.md`（Round `1/10`）。
+   2. 在 `lcs/models/dflash.py` 新增 `variant='dflash2'` 的严格 SHA256/config/manifest/81-tensor 形状校验，以及支持 `sliding_window=2048`、`attention_conv`/`mlp_conv` 的 `forward_reference()` 和 `selector_reference()`。
+   3. 在 `lcs/engines/hybrid_kernels.py` 中为 `DFlashAttention`/`_df_split` 加入 `SW=2048` 精确滑动窗口掩码；新增 CUDA-Graph 原生 Triton 算子 `_grouped_conv_kernel`、`_row_lse_kernel` 与单次启动 `_dflash2_selector_walk_kernel`（配合 `flashinfer.top_k`）并接入 `DFlashRuntime.draft()`。
+   4. 在 `benchmarks/bench_ouro_2k.py`、`benchmarks/bench_matrix.py`、`benchmarks/check_hybrid.py`、`tests/test_hybrid_cpu.py` 接入 `lcsh-dflash2-fixed` 与 `lcsh-dflash2-cost`。
+   5. 本地静态检查与 CPU 单测，提交并 push 至 `origin/test`，经存活 X5→A10 ControlMaster 同步 `/homes/ruoxi07/repo/LCS`，在 A10 GPU 0 上运行 `--cpu` 与 `--gpu 0` 数值/图捕获验证。
+   6. 在 A10 GPU 0–4 上按每档 `B` 独占一张空闲 A100-80GB 并行执行 `bench_matrix.py final`（含 `DET=1,0`、warmup 16、repeats 2、`--profile`），验收后写回 `RESULTS.md` 与 `MATRIX_OURO_2K_DFLASH2.csv` 并推送 `origin/test`。
+3. **修改范围**：
+   - `lcs/models/dflash.py`
+   - `lcs/engines/hybrid_kernels.py`
+   - `benchmarks/bench_ouro_2k.py`
+   - `benchmarks/bench_matrix.py`
+   - `benchmarks/check_hybrid.py`
+   - `tests/test_hybrid_cpu.py`
+   - `experiments/2026-12-05-ouro-lcsh-dflash2/{record.md,RESULTS.md,MATRIX_OURO_2K_DFLASH2.csv}`
+4. **预期效果与可检验成功标准**：
+   - `check_hybrid.py --cpu` 与 `--gpu 0` 全通过；真实 `DFlash2` 权重隐状态对比 `forward_reference` 满足 `relative_rms < 0.03`、`cosine > 0.999`，selector 输出与参考及显式 `K×K` 格点完全一致，CUDA Graph 捕获重放无错误。
+   - 全 5 档 `DET=1` 格子 100% `parity=True`；`fg-plain` vs `lcs-plain` 同卡偏差 `<= 2%`；`DET=0` 如存在 BF16 边界差异逐格保留 logits 证据。
+   - 5 档严格同卡（单一 GPU UUID/B）实测吞吐与接受统计收齐并完整归档。
+5. **风险**：
+   - `DFlash2` 的 `attention_conv`/`mlp_conv` 残差顺序（`attention_conv.finish` 在 `o_proj` 后、残差前，不作用于 context KV）、`sliding_window=2048` 偏移判断与 `CandidateSelector` 在 LCSH 复用头条件下的前驱衔接需严格对齐 SpecForge/SGLang。
+   - `flashinfer.top_k` 在 CUDA Graph 捕获上的兼容性与延迟表现需实测核实。
+   - A10 若出现外部作业占用需隔离并迁移整档重跑，禁止跨卡拼接。
+6. **验证计划**：
+   - 本地：`git diff --check`、AST 检查、`pytest -q tests/test_hybrid_cpu.py tests/test_gpu_guard.py`。
+   - 远端（A10 GPU 0）：`$LCS_PY benchmarks/check_hybrid.py --cpu` 与 `--gpu 0`。
+   - 远端（A10 GPU 0–4）：并行 `benchmarks/bench_matrix.py final`（每卡一档 `B`，`DET=1,0`，`repeats=2`，`--profile`）。
+
+---
+
+## Round 1/10 执行日志
+- 假设：在 `LCSHEngine` 中为 `DFlash2` 增加 CUDA-Graph 原生分组卷积、精确 `sliding_window=2048` 注意力以及 `flashinfer.top_k + row_lse + 单次 Triton selector walk`，可保持 `DET=1` 全链路 parity 并充分发挥 `Ouro-2.6B-Thinking-DFlash2` 的提速潜力。

@@ -150,6 +150,53 @@ def test_strict_weight_shapes_and_markov_reference():
     else:raise AssertionError('missing weight accepted')
 
 
+def test_dflash2_weights_conv_sliding_and_selector_reference():
+    c=dict(hidden_size=16,intermediate_size=24,head_dim=8,num_attention_heads=2,num_key_value_heads=2,
+           num_hidden_layers=5,vocab_size=32,rms_norm_eps=1e-6,rope_theta=1e6,
+           sliding_window=4,use_sliding_window=True,is_causal=False,
+           dflash_config=dict(conv_kernel_size=2,conv_group_size=4,selector_rank=6,selector_top_k=4))
+    w={'fc.weight':torch.randn(16,80)*.02,'hidden_norm.weight':torch.ones(16),'norm.weight':torch.ones(16)}
+    for i in range(5):
+        p=f'layers.{i}.'
+        for n in ['q_proj','k_proj','v_proj','o_proj']:w[p+'self_attn.'+n+'.weight']=torch.randn(16,16)*.02
+        for n in ['q_norm','k_norm']:w[p+'self_attn.'+n+'.weight']=torch.ones(8)
+        for n in ['input_layernorm','post_attention_layernorm']:w[p+n+'.weight']=torch.ones(16)
+        for n in ['gate_proj','up_proj']:w[p+'mlp.'+n+'.weight']=torch.randn(24,16)*.02
+        w[p+'mlp.down_proj.weight']=torch.randn(16,24)*.02
+        for kind in ['attention_conv','mlp_conv']:
+            bk=torch.zeros(2,2,16);bk[:,0]=1.0
+            w[p+kind+'.base_kernel']=bk+torch.randn_like(bk)*.05
+            w[p+kind+'.kernel_projection.weight']=torch.randn(2*2*4,16)*.02
+    s={'hidden_projection.weight':torch.randn(6,16)*.05,
+       'predecessor_codebook':torch.randn(32,6)*.1,
+       'successor_codebook':torch.randn(32,6)*.1}
+    obj=DFlashWeights(c,w,None,{},selector=s)
+    obj.validate()
+    x=torch.randn(2,8,16);ctx=torch.randn(2,6,16);head=torch.randn(2,8,16)
+    out=obj.forward_reference(x,ctx,torch.tensor([6,3]),head,torch.tensor([[1,1,0,0,0,0,0,0],[0]*8],dtype=torch.bool))
+    assert out.shape==x.shape and torch.isfinite(out).all()
+    lm=torch.randn(32,16)*.1
+    tokens=torch.tensor([[3,7,9,1,2,3,4,5],[4,8,10,2,3,4,5,6]])
+    hw=torch.tensor([1,3])
+    preds,confs=obj.selector_reference(out,lm,tokens,hw)
+    assert preds.shape==(2,7) and torch.all((confs>0)&(confs<=1))
+    assert preds[1,:2].tolist()==[8,10]
+    # Verify equivalence to explicit KxK lattice greedy walk for hw=1 row.
+    logits=torch.nn.functional.linear(out[0,1:],lm).float()
+    vals,cids=torch.topk(logits,4,dim=-1)
+    hp=torch.nn.functional.linear(out[0,1:],s['hidden_projection.weight'])
+    prev=int(tokens[0,0])
+    for j in range(7):
+        scores=vals[j]+torch.einsum('r,kr->k',s['predecessor_codebook'][prev]*hp[j],s['successor_codebook'][cids[j]]).float()
+        pick=int(cids[j,scores.argmax()])
+        assert int(preds[0,j])==pick
+        prev=pick
+    bad_s=dict(s);bad_s.pop('successor_codebook')
+    try:DFlashWeights(c,w,None,{},selector=bad_s).validate()
+    except AssertionError:pass
+    else:raise AssertionError('missing selector tensor accepted')
+
+
 def test_rejected_suffix_and_wrong_ancestor_never_become_head():
     tokens=torch.tensor([[10,11,12,13,14,15,16,17]])
     ctx=tokens.float().unsqueeze(-1);valid=torch.ones(1,8,dtype=torch.bool)

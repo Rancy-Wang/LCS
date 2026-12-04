@@ -114,7 +114,12 @@ def worker(args):
         if hybrid:
             from lcs.models.dflash import DFlashWeights
             from lcs.engines.lcsh_engine import LCSHEngine
-            weights = DFlashWeights.load(args.dflash_base, 'dspark' if 'dspark' in args.method else 'dflash', args.dspark_checkpoint, model.device)
+            if 'dflash2' in args.method:
+                weights = DFlashWeights.load(args.dflash2_base, 'dflash2', None, model.device)
+            elif 'dspark' in args.method:
+                weights = DFlashWeights.load(args.dflash_base, 'dspark', args.dspark_checkpoint, model.device)
+            else:
+                weights = DFlashWeights.load(args.dflash_base, 'dflash', None, model.device)
             meta['drafter'] = weights.provenance
             eng = LCSHEngine(model, weights, B=args.batch, tmax=args.tmax)
         elif args.method == 'lcs':
@@ -406,7 +411,8 @@ def main():
     p.add_argument('--batch', type=int, default=1)
     p.add_argument('--det', type=int, choices=[0, 1], default=0)
     p.add_argument('--method', choices=['fg-plain','fg-fixed','fg-cost','lcs-plain','fg-single-plain','lcs',
-        'lcsh-dflash-fixed','lcsh-dflash-cost','lcsh-dspark-fixed','lcsh-dspark-cost'], default='lcs-plain')
+        'lcsh-dflash-fixed','lcsh-dflash-cost','lcsh-dspark-fixed','lcsh-dspark-cost',
+        'lcsh-dflash2-fixed','lcsh-dflash2-cost'], default='lcs-plain')
     p.add_argument('--repeats', type=int, default=2)
     p.add_argument('--profile', action='store_true')
     p.add_argument('--diagnostics', action='store_true')
@@ -415,6 +421,7 @@ def main():
     p.add_argument('--fg-root', default='/homes/ruoxi07/repo/floodgates-official')
     p.add_argument('--model', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')
     p.add_argument('--dflash-base', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash')
+    p.add_argument('--dflash2-base', default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash2')
     p.add_argument('--dspark-checkpoint', default='/homes/ruoxi07/experiments/ouro-hybrid-dflash-20261202/checkpoints/B3b_DSparkMarkov/checkpoint.pt')
     p.add_argument('--fixture', default='/homes/ruoxi07/lcs-lcsh-20261202/e38/ouro-reference-fixture.json')
     args = p.parse_args()

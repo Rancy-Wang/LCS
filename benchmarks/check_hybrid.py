@@ -9,23 +9,28 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--cpu',action='store_true');p.add_argument('--gpu',type=int,default=3)
 p.add_argument('--base',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash')
+p.add_argument('--dflash2-base',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash2')
 p.add_argument('--checkpoint',default='/homes/ruoxi07/experiments/ouro-hybrid-dflash-20261202/checkpoints/B3b_DSparkMarkov/checkpoint.pt')
 a=p.parse_args();os.environ['CUDA_VISIBLE_DEVICES']='' if a.cpu else str(a.gpu)
 import torch
 from lcs.models.dflash import DFlashWeights,rms
 torch.set_num_threads(1);torch.set_grad_enabled(False);torch.manual_seed(71)
 if a.cpu:
-    for variant in ['dflash','dspark']:
-        w=DFlashWeights.load(a.base,variant,a.checkpoint)
+    for variant in ['dflash','dspark','dflash2']:
+        base = a.dflash2_base if variant == 'dflash2' else a.base
+        w=DFlashWeights.load(base,variant,a.checkpoint)
         print(json.dumps(w.provenance),flush=True)
         assert all(torch.isfinite(t).all() for t in w.weights.values())
         if w.markov:assert all(torch.isfinite(t).all() for t in w.markov.values())
+        if w.selector:assert all(torch.isfinite(t).all() for t in w.selector.values())
         del w
     print('PASS CPU full weights/shapes/finiteness/SHA/feature contract',flush=True)
     raise SystemExit(0)
 from lcs.engines.lcs_attention import LCSAttention
 from lcs.engines.ragged_attention import RaggedLCSAttention
-from lcs.engines.hybrid_kernels import DFlashAttention,DFlashRuntime,greedy_confidence
+from lcs.engines.hybrid_kernels import (
+    DFlashAttention,DFlashRuntime,dflash2_selector_walk,greedy_confidence,grouped_conv,row_lse,topk_candidates
+)
 from lcs.engines import fused_gemm as fg
 from lcs.models.ouro_min import rope_cos_sin
 fg.EXACT_ROUND=1
@@ -88,6 +93,39 @@ for L in [0,63,2048]:
    ref=torch.nn.functional.scaled_dot_product_attention(q.view(B,W,H,D)[b].transpose(0,1)[None],keys[None],vals[None])[0].transpose(0,1)
    assert torch.isfinite(out[b]).all() and (out[b]-ref).abs().max()<.008
 print('PASS DFlash dual context/noncausal/poison/inactive',flush=True)
+SW=2048;att_sw=DFlashAttention(B,H,D,T,W,dev,sliding_window=SW)
+for L in [0,63,2048,2150]:
+ lens=torch.tensor([L,max(0,L-3)],device=dev);q=rand(B*W,H,D)
+ hk,hv,nk,nv=[rand(B,H,W,D) for _ in range(4)]
+ valid=torch.tensor([[1,1,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]],device=dev,dtype=torch.bool)
+ kc_p,vc_p=kc.clone(),vc.clone()
+ for b in range(B):
+  lb=int(lens[b]);win=max(0,lb-SW+1)
+  if win>0:kc_p[b,:,:win]=float('nan');vc_p[b,:,:win]=float('nan')
+  hk[b,:,~valid[b]]=float('nan');hv[b,:,~valid[b]]=float('nan')
+ for active in [torch.tensor([1,1],device=dev,dtype=torch.bool),torch.tensor([1,0],device=dev,dtype=torch.bool)]:
+  out=att_sw(q,kc_p,vc_p,hk,hv,nk,nv,lens,valid,active).view(B,W,H,D)
+  for b in range(B):
+   if not active[b]:assert not out[b].any();continue
+   lb=int(lens[b]);qpos=lb+torch.arange(W,device=dev)[:,None]
+   kpos=torch.arange(lb,device=dev)[None];c_mask=(qpos-kpos)<SW
+   keys=torch.cat((kc_p[b,:,:lb].nan_to_num(0.),hk[b,:,valid[b]],nk[b]),1)
+   vals=torch.cat((vc_p[b,:,:lb].nan_to_num(0.),hv[b,:,valid[b]],nv[b]),1)
+   full_mask=torch.cat((c_mask,torch.ones(W,int(valid[b].sum())+W,device=dev,dtype=torch.bool)),1)[None]
+   ref=torch.nn.functional.scaled_dot_product_attention(q.view(B,W,H,D)[b].transpose(0,1)[None],keys[None],vals[None],attn_mask=full_mask[None])[0].transpose(0,1)
+   assert torch.isfinite(out[b]).all() and (out[b]-ref).abs().max()<.008,('sw',L,b,(out[b]-ref).abs().max())
+print('PASS DFlash2 sliding_window=2048/boundary/NaN-outside-window',flush=True)
+for bc in [1,2,16]:
+ x_c=rand(bc*8,2048);coeff_c=rand(bc*8,2*2*128);base_c=rand(2,2,2048)
+ act_c=torch.ones(bc,device=dev,dtype=torch.bool)
+ if bc>1:act_c[-1]=False
+ for side in [0,1]:
+  out_c=grouped_conv(x_c,coeff_c,base_c,act_c,bc,8,2048,16,2,side).view(bc,8,2048)
+  ref_c=DFlashWeights._conv_reference(x_c.view(bc,8,2048),coeff_c.view(bc,8,2,2,128),base_c,side,16,2)
+  for bb in range(bc):
+   if not act_c[bb]:assert not out_c[bb].any()
+   else:assert (out_c[bb]-ref_c[bb]).abs().max()<.02,(bc,side,bb)
+print('PASS DFlash2 grouped dynamic conv kernel (B=1,2,16)',flush=True)
 x,r=rand(16,2048),rand(16,2048);weight=torch.ones(2048,device=dev,dtype=dt)
 xo,h=fg.prep(x,r,None,None,weight,1e-6,norm_residual=False)
 assert torch.equal(xo,x+r) and (h-rms(x+r,weight,1e-6)).abs().max()<.016
@@ -105,8 +143,9 @@ print('PASS fused greedy/confidence and tie handling',flush=True)
 # Real checkpoint layers with a lightweight deterministic target readout.
 # Attention/MLP use all real 10k/full-tuned weights; the token embedding/readout
 # fixtures are independent of the target, whose full-model parity is Gate3.
-for variant in ['dflash','dspark']:
- bundle=DFlashWeights.load(a.base,variant,a.checkpoint,dev)
+for variant in ['dflash','dspark','dflash2']:
+ base=a.dflash2_base if variant=='dflash2' else a.base
+ bundle=DFlashWeights.load(base,variant,a.checkpoint,dev)
  embed=torch.nn.Embedding(49152,2048,device=dev,dtype=dt)
  lm=torch.nn.Linear(2048,49152,bias=False,device=dev,dtype=dt)
  o=SimpleNamespace(device=dev,dtype=dt,embed_tokens=embed,lm_head=lm,
@@ -115,15 +154,23 @@ for variant in ['dflash','dspark']:
  features=rand(1,17,10240);lens=torch.tensor([17],device=dev)
  runtime.prefill(features,lens)
  ctx=bundle.project_reference(features)
- tokens=torch.arange(8,device=dev)[None]+30;hw=torch.tensor([3],device=dev)
- head=rand(1,8,2048);valid=torch.tensor([[1,1,0,0,0,0,0,0]],device=dev,dtype=torch.bool)
- pred,conf,hidden=runtime.draft(tokens,hw,head,valid,lens,torch.ones(1,device=dev,dtype=torch.bool))
- ids=torch.where(torch.arange(8,device=dev)[None]<hw[:,None],tokens,16)
- reference=bundle.forward_reference(embed(ids),ctx,lens,head,valid)
- rel=(hidden.float()-reference.float()).norm()/reference.float().norm()
- cos=torch.nn.functional.cosine_similarity(hidden.float().flatten(),reference.float().flatten(),dim=0)
- assert torch.isfinite(hidden).all() and rel<.03 and cos>.999,(variant,rel.item(),cos.item())
- assert torch.equal(pred[:,:2],tokens[:,1:3]) and torch.isfinite(conf).all()
+ tokens=torch.arange(8,device=dev)[None]+30
+ for hw_val in ([3] if variant!='dflash2' else [1,3]):
+  hw=torch.tensor([hw_val],device=dev)
+  head=rand(1,8,2048);valid=torch.zeros(1,8,device=dev,dtype=torch.bool)
+  if hw_val>1:valid[0,:hw_val-1]=True
+  pred,conf,hidden=runtime.draft(tokens,hw,head,valid,lens,torch.ones(1,device=dev,dtype=torch.bool))
+  ids=torch.where(torch.arange(8,device=dev)[None]<hw[:,None],tokens,16)
+  reference=bundle.forward_reference(embed(ids),ctx,lens,head,valid)
+  rel=(hidden.float()-reference.float()).norm()/reference.float().norm()
+  cos=torch.nn.functional.cosine_similarity(hidden.float().flatten(),reference.float().flatten(),dim=0)
+  assert torch.isfinite(hidden).all() and rel<.03 and cos>.999,(variant,hw_val,rel.item(),cos.item())
+  if hw_val>1:assert torch.equal(pred[:,:hw_val-1],tokens[:,1:hw_val])
+  assert torch.isfinite(conf).all()
+  if variant=='dflash2':
+   ref_pred,ref_conf=bundle.selector_reference(hidden,lm.weight,tokens,hw)
+   assert torch.equal(pred,ref_pred),(hw_val,pred,ref_pred)
+   assert (conf-ref_conf).abs().max()<1e-3,(hw_val,(conf-ref_conf).abs().max())
  beforek,beforev=runtime.kc.clone(),runtime.vc.clone()
  runtime.append(rand(1,8,10240),lens,torch.tensor([2],device=dev))
  assert torch.equal(beforek[:,:,:,:17],runtime.kc[:,:,:,:17]) and torch.equal(beforek[:,:,:,19:],runtime.kc[:,:,:,19:])
@@ -135,8 +182,9 @@ for variant in ['dflash','dspark']:
  torch.cuda.current_stream().wait_stream(stream)
  graph=torch.cuda.CUDAGraph()
  with torch.cuda.graph(graph):
-  runtime.draft(tokens,hw,head,valid,lens,torch.ones(1,device=dev,dtype=torch.bool))
+  out_g=runtime.draft(tokens,hw,head,valid,lens,torch.ones(1,device=dev,dtype=torch.bool))
  graph.replay();torch.cuda.synchronize()
+ assert torch.equal(out_g[0],pred)
  print('PASS full checkpoint numerical + graph + append',variant,'relative_rms',rel.item(),'cosine',cos.item(),flush=True)
  del runtime,bundle,o,embed,lm,graph
 print('PASS all hybrid GPU checks',flush=True)
