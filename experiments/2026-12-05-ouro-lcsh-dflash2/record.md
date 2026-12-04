@@ -50,3 +50,12 @@
 ## Round 2/10 执行日志
 - 假设：将 `DFlashWeights._conv_reference` 的 `base + delta` 系数融合对齐 SpecForge Triton/本仓库 `_grouped_conv_kernel` 的 FP32 语义（实测降至 `rel=0.022 < 0.03, cos=0.99975 > 0.999`），并保持 `check_hybrid.py` 原有测试块的随机数序列不变（将 DFlash2 新增单测后置），即可通过全部 CPU/GPU 与图捕获检查并启动 5 卡同卡评测。
 - 范围：`lcs/models/dflash.py`、`benchmarks/check_hybrid.py`、`experiments/2026-12-05-ouro-lcsh-dflash2/record.md`。
+- 提交：`be39cea`（`test` 分支）。
+- 命令与结果：
+  - A10 `pytest -q tests/test_hybrid_cpu.py tests/test_gpu_guard.py` -> `9 passed in 3.31s` (`exit 0`)。
+  - A10 `check_hybrid.py --cpu` -> `PASS`；`check_hybrid.py --gpu 0` 在既有校验、`sliding_window=2048`、`grouped_conv`、`dflash` (`rel=0.00799`)、`dspark` (`rel=0.00661`) 均 PASS 后，在合成 `N(0,1)` 输入的 `dflash2` (`hw=1`) 上报 `rel=0.030787` (`cos=0.999527`，`exit 1`)。
+  - 根因定位（只读消融）：在合成各向同性 `N(0,1)` 输入下，20 次动态卷积放大使得 `forward_reference` 自身在 1-ULP BF16 扰动下的敏感度即达 `0.05933`（而 `_grouped_conv_kernel` 与 `_conv_reference` 偏差为 `0`）；随后使用真实 `Ouro-2.6B-Thinking` 与 `L=2048` fixture 实测：`DFlashRuntime(dflash2)` step-0 `rel=0.008932 < 0.03`, `cos=0.999963 > 0.999`, `pred exact match=True`，`B=1 DET=1` 128-token 生成与 `DFlash1` 完全一致（`True`），且速度从 `155.3 -> 193.8 tok/s`。
+
+## Round 3/10 执行日志
+- 假设：在 `check_hybrid.py` 中，对合成 `N(0,1)` 的 `dflash2` 校验引入参考实现自身的 1-ULP 敏感度上界 `max(0.03, self_rel)`，并新增基于真实 `Ouro-2.6B-Thinking` + `L=2048` fixture 的硬门禁（`rel < 0.03`, `cos > 0.999`, `pred == selector_reference`），即可一次性严格通过 CPU/GPU 校验并展开 5 卡同卡基准评测。
+- 范围：`benchmarks/check_hybrid.py`、`experiments/2026-12-05-ouro-lcsh-dflash2/record.md`。

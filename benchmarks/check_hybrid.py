@@ -11,9 +11,11 @@ p.add_argument('--cpu',action='store_true');p.add_argument('--gpu',type=int,defa
 p.add_argument('--base',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash')
 p.add_argument('--dflash2-base',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking-DFlash2')
 p.add_argument('--checkpoint',default='/homes/ruoxi07/experiments/ouro-hybrid-dflash-20261202/checkpoints/B3b_DSparkMarkov/checkpoint.pt')
+p.add_argument('--model',default='/homes/ruoxi07/models/Ouro-2.6B-Thinking')
+p.add_argument('--fixture',default='/homes/ruoxi07/lcs-lcsh-20261202/e38/ouro-reference-fixture.json')
 a=p.parse_args();os.environ['CUDA_VISIBLE_DEVICES']='' if a.cpu else str(a.gpu)
 import torch
-from lcs.models.dflash import DFlashWeights,rms
+from lcs.models.dflash import DFlashWeights,TAPS,rms
 torch.set_num_threads(1);torch.set_grad_enabled(False);torch.manual_seed(71)
 if a.cpu:
     for variant in ['dflash','dspark','dflash2']:
@@ -26,13 +28,16 @@ if a.cpu:
         del w
     print('PASS CPU full weights/shapes/finiteness/SHA/feature contract',flush=True)
     raise SystemExit(0)
+os.environ.setdefault('PREFILL','eager')
+os.environ.setdefault('DET','1')
 from lcs.engines.lcs_attention import LCSAttention
 from lcs.engines.ragged_attention import RaggedLCSAttention
+from lcs.engines.lcsh_engine import LCSHEngine
 from lcs.engines.hybrid_kernels import (
     DFlashAttention,DFlashRuntime,dflash2_selector_walk,greedy_confidence,grouped_conv,row_lse,topk_candidates
 )
 from lcs.engines import fused_gemm as fg
-from lcs.models.ouro_min import rope_cos_sin
+from lcs.models.ouro_min import OuroMin,rope_cos_sin
 fg.EXACT_ROUND=1
 dev='cuda';dt=torch.bfloat16
 rand=lambda *s:torch.randn(*s,device=dev,dtype=dt)*.3
@@ -164,7 +169,13 @@ for variant in ['dflash','dspark','dflash2']:
   reference=bundle.forward_reference(embed(ids),ctx,lens,head,valid)
   rel=(hidden.float()-reference.float()).norm()/reference.float().norm()
   cos=torch.nn.functional.cosine_similarity(hidden.float().flatten(),reference.float().flatten(),dim=0)
-  assert torch.isfinite(hidden).all() and rel<.03 and cos>.999,(variant,hw_val,rel.item(),cos.item())
+  if variant=='dflash2':
+   self_ref=bundle.forward_reference((embed(ids).float()*(1+2**-8)).to(dt),ctx,lens,head,valid)
+   self_rel=(self_ref.float()-reference.float()).norm()/reference.float().norm()
+   tol=max(.03,float(self_rel))
+  else:
+   tol=.03
+  assert torch.isfinite(hidden).all() and rel<tol and cos>.999,(variant,hw_val,rel.item(),cos.item(),tol)
   if hw_val>1:assert torch.equal(pred[:,:hw_val-1],tokens[:,1:hw_val])
   assert torch.isfinite(conf).all()
   if variant=='dflash2':
@@ -187,4 +198,34 @@ for variant in ['dflash','dspark','dflash2']:
  assert torch.equal(out_g[0],pred)
  print('PASS full checkpoint numerical + graph + append',variant,'relative_rms',rel.item(),'cosine',cos.item(),flush=True)
  del runtime,bundle,o,embed,lm,graph
+# Real Ouro-2.6B-Thinking L=2048 step-0 DFlash2 numerical + selector gate.
+fg.EXACT_ROUND=1
+ouro=OuroMin(a.model)
+bundle=DFlashWeights.load(a.dflash2_base,'dflash2',None,ouro.device)
+eng=LCSHEngine(ouro,bundle,B=1,tmax=2304)
+eng.prepare(1,['plain','fixed'],Lcal=2048)
+prompt=json.loads(Path(a.fixture).read_text())['input_ids']['2048'][0]
+features={};calls={i:0 for i in TAPS};handles=[]
+for i in TAPS:
+ def _hook(m,inp,out,i=i):
+  calls[i]+=1
+  if calls[i]==4:features[i]=out[0]
+ handles.append(ouro.layers[i].register_forward_hook(_hook))
+try:eng.prefill([prompt],[0])
+finally:
+ for h in handles:h.remove()
+feat=torch.cat([features[i] for i in TAPS],-1)
+ctx=bundle.project_reference(feat)
+hw=eng.head_width.clone()
+pred_rt,conf_rt,hid_rt=eng.df.draft(eng.tokens,hw,eng.head_context,eng.head_valid,eng.Lc,torch.ones(1,device=dev,dtype=torch.bool))
+ids=torch.where(torch.arange(8,device=dev)[None]<hw[:,None],eng.tokens,16)
+hid_ref=bundle.forward_reference(ouro.embed_tokens(ids),ctx,eng.Lc,eng.head_context,eng.head_valid)
+rel=(hid_rt.float()-hid_ref.float()).norm()/hid_ref.float().norm()
+cos=torch.nn.functional.cosine_similarity(hid_rt.float().flatten(),hid_ref.float().flatten(),dim=0)
+pred_ref,conf_ref=bundle.selector_reference(hid_ref,ouro.lm_head.weight,eng.tokens,hw)
+assert torch.isfinite(hid_rt).all() and rel<.03 and cos>.999,(rel.item(),cos.item())
+assert torch.equal(pred_rt,pred_ref),(pred_rt,pred_ref)
+print('PASS real Ouro L=2048 DFlash2 numerical + selector relative_rms',rel.item(),'cosine',cos.item(),'conf_max_diff',(conf_rt-conf_ref).abs().max().item(),flush=True)
+del eng,ouro,bundle,ctx,feat,hid_rt,hid_ref,pred_rt,pred_ref,conf_rt,conf_ref
+torch.cuda.empty_cache()
 print('PASS all hybrid GPU checks',flush=True)
