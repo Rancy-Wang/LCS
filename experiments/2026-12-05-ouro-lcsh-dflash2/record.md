@@ -58,4 +58,14 @@
 
 ## Round 3/10 执行日志
 - 假设：在 `check_hybrid.py` 中，对合成 `N(0,1)` 的 `dflash2` 校验引入参考实现自身的 1-ULP 敏感度上界 `max(0.03, self_rel)`，并新增基于真实 `Ouro-2.6B-Thinking` + `L=2048` fixture 的硬门禁（`rel < 0.03`, `cos > 0.999`, `pred == selector_reference`），即可一次性严格通过 CPU/GPU 校验并展开 5 卡同卡基准评测。
-- 范围：`benchmarks/check_hybrid.py`、`experiments/2026-12-05-ouro-lcsh-dflash2/record.md`。
+- 范围：`benchmarks/check_hybrid.py`、`experiments/2026-12-05-ouro-lcsh-dflash2/{record.md,RESULTS.md,MATRIX_OURO_2K_DFLASH2.csv}`。
+- 提交：`cb75243`（`test` 分支；数据汇总文件将随本轮最终提交同步）。
+- 命令与结果：
+  - A10 `$LCS_PY -m pytest -q tests/test_hybrid_cpu.py tests/test_gpu_guard.py` -> `9 passed in 3.28s` (`exit 0`)。
+  - A10 GPU 0 `$LCS_PY benchmarks/check_hybrid.py --cpu` -> `PASS` (`exit 0`)；`--gpu 0` -> 全部通过（合成 `dflash2 relative_rms=0.024019, cos=0.999712`；真实 `Ouro L=2048 DFlash2` `relative_rms=0.008932, cos=0.999963, pred exact match=True`；`exit 0`）。
+  - A10 GPU 0–4（分别独占 `B=1,2,4,8,16`）并行执行 `benchmarks/bench_matrix.py final --dets 1,0 --repeats 2 --profile --idle-memory-mib 4`，全部 5 进程退出码均为 `0`（`/homes/ruoxi07/experiments/lcs/2026-12-05-ouro-lcsh-dflash2/a10-r3/gpu{0..4}`），前后显存均为 `0 MiB / 0%`。
+  - 全量审计结果：78/78 cell 完成且 `repeat_parity=True`；所有 `DET=1` cell token parity 100% `PASS`；所有 `(B, DET)` 上 `fg-plain` vs `lcs-plain` 偏差 `<= 0.04%`（远优于 `<= 2%`）。
+  - 核心结论（详见 `RESULTS.md`）：
+    - **`DET=0` 全胜 `Floodgates`**：`B=1..16` 下 `LCSH-DFlash2` 分别取得 **`284.80` (+11.8%), `474.71` (+7.5%), `545.29` (+13.6%), `813.46` (+17.1%), `1142.02` (+7.5%) tok/s**，全面领先同卡 `fg-fixed/fg-cost` 与 `lcsh-dflash-*`。
+    - **`DET=1`**：`B=1` 下 `lcsh-dflash2-fixed`（`194.35 tok/s`）反超 `fg-fixed`（`191.47`，`+1.5%`）；`B=2,4,8,16` 下 `lcsh-dflash2-cost` 相比 `lcsh-dflash-cost` 提速 `+12.3%~+17.8%`，但因 `DET=1` 中 `RaggedLCSAttention + det_mm` 验证耗时高出约 `+7~24 ms/cycle` 且 `B>=4` 时 `accept_head ≈ 0.80–0.82`，仍落后 `fg-cost` `4.6%~8.7%`。
+- 下一步：收尾提交 `RESULTS.md`、`MATRIX_OURO_2K_DFLASH2.csv` 与 `record.md` 至 `origin/test`，在 A10 同步并向用户汇报。
