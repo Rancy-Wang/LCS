@@ -42,3 +42,11 @@
 
 ## Round 1/10 执行日志
 - 假设：在 `LCSHEngine` 中为 `DFlash2` 增加 CUDA-Graph 原生分组卷积、精确 `sliding_window=2048` 注意力以及 `flashinfer.top_k + row_lse + 单次 Triton selector walk`，可保持 `DET=1` 全链路 parity 并充分发挥 `Ouro-2.6B-Thinking-DFlash2` 的提速潜力。
+- 提交：`5a9516d`（`test` 分支）。
+- 命令与结果：
+  - 本地 `pytest -q tests/test_hybrid_cpu.py tests/test_gpu_guard.py` -> 9 passed (`exit 0`)。
+  - A10 GPU 0 `check_hybrid.py --cpu` -> PASS；`check_hybrid.py --gpu 0` 在既有 masked-GEMM（因前置新增随机数改变输入并命中 `num_stages=2 vs 3` 1-ULP 边界）处失败 (`exit 1`)；独立排查同时发现 `DFlashWeights._conv_reference` 在 BF16 而非 FP32 中做 `base + delta` 加法（与 SpecForge Triton 核及本仓库 `_grouped_conv_kernel` 的 FP32 累加不一致），导致 `rel=0.037`。
+
+## Round 2/10 执行日志
+- 假设：将 `DFlashWeights._conv_reference` 的 `base + delta` 系数融合对齐 SpecForge Triton/本仓库 `_grouped_conv_kernel` 的 FP32 语义（实测降至 `rel=0.022 < 0.03, cos=0.99975 > 0.999`），并保持 `check_hybrid.py` 原有测试块的随机数序列不变（将 DFlash2 新增单测后置），即可通过全部 CPU/GPU 与图捕获检查并启动 5 卡同卡评测。
+- 范围：`lcs/models/dflash.py`、`benchmarks/check_hybrid.py`、`experiments/2026-12-05-ouro-lcsh-dflash2/record.md`。

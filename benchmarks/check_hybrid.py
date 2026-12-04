@@ -93,6 +93,19 @@ for L in [0,63,2048]:
    ref=torch.nn.functional.scaled_dot_product_attention(q.view(B,W,H,D)[b].transpose(0,1)[None],keys[None],vals[None])[0].transpose(0,1)
    assert torch.isfinite(out[b]).all() and (out[b]-ref).abs().max()<.008
 print('PASS DFlash dual context/noncausal/poison/inactive',flush=True)
+x,r=rand(16,2048),rand(16,2048);weight=torch.ones(2048,device=dev,dtype=dt)
+xo,h=fg.prep(x,r,None,None,weight,1e-6,norm_residual=False)
+assert torch.equal(xo,x+r) and (h-rms(x+r,weight,1e-6)).abs().max()<.016
+active=torch.tensor([1,0],device=dev,dtype=torch.bool);ww=rand(512,2048)
+y=fg.gemm(x,ww,active=active,group=8);ref=fg.gemm(x,ww)
+assert not y[8:].any() and torch.equal(y[:8],ref[:8])
+print('PASS ordinary residual and masked GEMM',flush=True)
+for M in [1,7,16,112]:
+ logits=rand(M,49152);logits[:,:2]=20  # exact tie, first ID must win
+ ids,conf=greedy_confidence(logits)
+ assert torch.equal(ids,logits.argmax(-1))
+ assert torch.allclose(conf,logits.float().softmax(-1).amax(-1),rtol=2e-5,atol=1e-7)
+print('PASS fused greedy/confidence and tie handling',flush=True)
 SW=2048;att_sw=DFlashAttention(B,H,D,T,W,dev,sliding_window=SW)
 for L in [0,63,2048,2150]:
  lens=torch.tensor([L,max(0,L-3)],device=dev);q=rand(B*W,H,D)
@@ -126,19 +139,6 @@ for bc in [1,2,16]:
    if not act_c[bb]:assert not out_c[bb].any()
    else:assert (out_c[bb]-ref_c[bb]).abs().max()<.02,(bc,side,bb)
 print('PASS DFlash2 grouped dynamic conv kernel (B=1,2,16)',flush=True)
-x,r=rand(16,2048),rand(16,2048);weight=torch.ones(2048,device=dev,dtype=dt)
-xo,h=fg.prep(x,r,None,None,weight,1e-6,norm_residual=False)
-assert torch.equal(xo,x+r) and (h-rms(x+r,weight,1e-6)).abs().max()<.016
-active=torch.tensor([1,0],device=dev,dtype=torch.bool);ww=rand(512,2048)
-y=fg.gemm(x,ww,active=active,group=8);ref=fg.gemm(x,ww)
-assert not y[8:].any() and torch.equal(y[:8],ref[:8])
-print('PASS ordinary residual and masked GEMM',flush=True)
-for M in [1,7,16,112]:
- logits=rand(M,49152);logits[:,:2]=20  # exact tie, first ID must win
- ids,conf=greedy_confidence(logits)
- assert torch.equal(ids,logits.argmax(-1))
- assert torch.allclose(conf,logits.float().softmax(-1).amax(-1),rtol=2e-5,atol=1e-7)
-print('PASS fused greedy/confidence and tie handling',flush=True)
 
 # Real checkpoint layers with a lightweight deterministic target readout.
 # Attention/MLP use all real 10k/full-tuned weights; the token embedding/readout

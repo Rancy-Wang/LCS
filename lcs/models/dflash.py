@@ -170,13 +170,13 @@ class DFlashWeights:
     def _conv_reference(x, delta, base_k, side, group_size, taps):
         B, Q, H = x.shape
         ng = H // group_size
-        blocks = x.reshape(B, Q, ng, group_size)
-        d = delta[:, :, side]
-        w_dyn = base_k[side].reshape(1, 1, taps, ng, group_size) + d.unsqueeze(-1)
-        out = (w_dyn[:, :, 0].float() * blocks.float())
+        blocks = x.reshape(B, Q, ng, group_size).float()
+        d = delta[:, :, side].float()
+        w_dyn = base_k[side].float().reshape(1, 1, taps, ng, group_size) + d.unsqueeze(-1)
+        out = w_dyn[:, :, 0] * blocks
         for tap in range(1, taps):
             shifted = F.pad(blocks[:, :max(0, Q - tap)], (0, 0, 0, 0, tap, 0))[:, :Q]
-            out = out + w_dyn[:, :, tap].float() * shifted.float()
+            out = out + w_dyn[:, :, tap] * shifted
         return out.to(x.dtype).reshape(B, Q, H)
 
     def selector_reference(self, hidden, lm_head_weight, tokens, head_width=None):
