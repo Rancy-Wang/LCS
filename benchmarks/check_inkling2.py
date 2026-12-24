@@ -157,5 +157,10 @@ def check_ar(a, w, tok, dest):
 
 if __name__ == "__main__":
     a = parser().parse_args()
-    assert a.stage in ("ar", "gemv")
-    run(a, check_ar)
+    if a.stage == "lcs":
+        from inkling2_lossless import check_lcs
+
+        run(a, check_lcs)
+    else:
+        assert a.stage in ("ar", "indexed", "gemv")
+        run(a, check_ar)

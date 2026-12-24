@@ -75,3 +75,28 @@ def native_attention(q, rel, sink, cache, ver, pos, length, local, exact=None):
     row = torch.cat([score, sink.T.unsqueeze(-1)], -1)
     p = row.float().softmax(-1)[..., :-1].bfloat16()
     return (p @ v).reshape(1, 3072)
+
+
+def verifier_conv(x, w, off, nv, hist, raw, spec, dynamic=None):
+    """Four samples for each V; the extra S sees only its own pass-one history."""
+    sl = slice(off, off + x.size(1))
+    if nv:
+        raw[:nv, sl].copy_(x[:nv])
+    seq = torch.cat((hist[:, sl], x[:nv]), dim=0)
+    windows = seq.unfold(0, 4, 1) if nv else None
+    if spec is not None:
+        sample = torch.cat([spec[:, sl], x[nv:]], 0)
+        spec[:, sl].copy_(sample[1:])
+        windows = (
+            sample.T[None] if windows is None else torch.cat([windows, sample.T[None]])
+        )
+    if dynamic is None:
+        # Match the single cached update with a four-sample convolution state.
+        # The oldest value is outside the receptive field of the final output.
+        buf = F.pad(windows.float(), (1, 0)).contiguous()
+        y = F.conv1d(buf, w[:, None], groups=x.size(1))[:, :, -1]
+        return ((y + x.float()) / math.sqrt(5.0)).bfloat16()
+    wt = w.T.view(8, 128, 4) + dynamic.float().view(len(x), 8, 1, 4)
+    z = windows.float().flip(-1).reshape(len(x), 8, 128, 4)
+    y = (z * wt).sum(-1).reshape_as(x)
+    return ((y + x.float()) / 3.0).bfloat16()

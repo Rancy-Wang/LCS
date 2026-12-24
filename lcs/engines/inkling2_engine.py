@@ -7,8 +7,16 @@ from lcs.models.inkling2 import EOS, PAD
 
 from .inkling2_attention import attention
 from .inkling2_cache import Cache, Tail
+from .inkling2_graph import Segments, target_attention
+from .inkling2_indexed import indexed
 from .inkling2_moe import moe
-from .inkling2_native import gemv, native_attention, native_conv, native_moe
+from .inkling2_native import (
+    gemv,
+    native_attention,
+    native_conv,
+    native_moe,
+    verifier_conv,
+)
 from .inkling2_norm import (
     _q_norm_clip_log_kernel,
     _rel_norm_clip_log_kernel,
@@ -16,6 +24,12 @@ from .inkling2_norm import (
 from .inkling2_prefill import prefill, scaled
 from .inkling2_residual import block_mix, message_gate, rms
 from .inkling2_sconv import conv
+
+
+def singles(x, w):
+    if len(x) == 1:
+        return F.linear(x, w)
+    return torch.cat([F.linear(row[None], w) for row in x])
 
 
 def dense(x, w):
@@ -45,6 +59,7 @@ class Engine:
         trace=False,
         profile=None,
         native=False,
+        segmented=True,
     ):
         self.w = w
         self.layout = w.layout
@@ -54,7 +69,9 @@ class Engine:
         self.direct = direct
         self.profile = profile
         self.native = native
-        self.linear = gemv if native else dense
+        self.segmented = segmented and not native
+        self.capturing = None
+        self.linear = gemv if native else (singles if self.segmented else dense)
         self.exact = None
         self.cache = Cache(w, cap)
         self.tail = Tail(len(self.layout.physical), 1, self.device)
@@ -78,8 +95,10 @@ class Engine:
         lw = self.w.layers[self.layout.physical[s]]
         self.mark("residual")
         mm = self.linear
-        convolve = native_conv if self.native else conv
-        experts = native_moe if self.native else moe
+        convolve = (
+            native_conv if self.native else (verifier_conv if self.segmented else conv)
+        )
+        experts = native_moe if self.native else (indexed if self.segmented else moe)
         raw = tail.raw[s]
         hist = self.cache.conv[s]
         spec = None if branch is None else branch[2]
@@ -106,7 +125,7 @@ class Engine:
         t = len(h)
         qr = mm(q, lw.q_w).view(1, t, 24, 128)
         rr = mm(q, lw.rel_lin_w).view(1, t, 24, 16)
-        if self.native:
+        if self.native or self.segmented:
             qr = scaled(qr[0], lw.q_norm_scale, 22.627416997969522, pos, lw.is_sliding)[
                 None
             ]
@@ -127,7 +146,11 @@ class Engine:
             _rel_norm_clip_log_kernel[(1, t, 24)](
                 rr, lw.rel_norm_scale, pos, rr, t, 8.0, not lw.is_sliding, 16
             )
-        rel = (rr.reshape(-1, 16) @ lw.rel_proj).view(t, 24, 1024)
+        rel = (
+            torch.cat([a[None] @ lw.rel_proj for a in rr[0]])
+            if self.segmented and t > 1
+            else (rr.reshape(-1, 16) @ lw.rel_proj).view(t, 24, 1024)
+        )
         sink = mm(q, lw.sink_w)
         kl = mm(k, lw.k_w)
         vl = mm(v, lw.v_w)
@@ -149,7 +172,16 @@ class Engine:
             tail.kv[s, 0, :nv].copy_(key[:nv])
             tail.kv[s, 1, :nv].copy_(value[:nv])
             parts.append(
-                native_attention(
+                self.verify(
+                    qr[0, :nv],
+                    rel[:nv],
+                    sink[:nv],
+                    self.cache.kv[s],
+                    tail.kv[s],
+                    lw.is_sliding,
+                )
+                if self.segmented
+                else native_attention(
                     qr[0],
                     rel,
                     sink,
@@ -244,7 +276,13 @@ class Engine:
         )
         return 30 * torch.tanh(self.linear(y, self.w.lm_head_w).float() / 30.0)
 
+    def verify(self, *args):
+        if self.capturing is not None:
+            return self.capturing.before_attention(*args)
+        return target_attention(self.host_length, *args)
+
     def start(self, pf, budget):
+        self.host_length = pf["length"]
         assert pf["length"] + budget + 2 * self.r <= self.cache.cap
         self.cache.start(pf)
         self.tokens[0].copy_(pf["logits"].argmax(-1)[0])
@@ -269,19 +307,30 @@ class Engine:
         stream.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(stream):
             for _ in range(2):
-                self.start(pf, 1)
+                self.start(pf, 2 * self.r)
                 self.step()
-            self.start(pf, 1)
-            self.graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(self.graph, stream=stream):
+            self.start(pf, 2 * self.r)
+            if self.segmented:
+                self.graph = self.capturing = Segments()
+                self.graph.begin()
                 self.step()
+                self.graph.end()
+                self.capturing = None
+            else:
+                self.graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(self.graph, stream=stream):
+                    self.step()
         self.captured_logits = self.logits
         self.captured_output = self.output
         torch.cuda.current_stream().wait_stream(stream)
-        self.start(pf, 1)
+        self.start(pf, 2 * self.r)
 
     def replay(self):
-        self.graph.replay()
+        if self.segmented:
+            self.graph.replay(self.host_length)
+            self.host_length += 1
+        else:
+            self.graph.replay()
         self.logits = self.captured_logits
         self.output = self.captured_output
 

@@ -57,6 +57,7 @@ def _attention(
     B: tl.constexpr,
     Local: tl.constexpr,
     Spec: tl.constexpr,
+    Gap: tl.constexpr,
     PV: tl.constexpr,
 ):
     head, tile = tl.program_id(0), tl.program_id(1)
@@ -73,6 +74,9 @@ def _attention(
     # The absolute tile index is independent of the other queries and of L.
     if start <= last:
         keys = tl.where(n <= last, n, -1)
+        if Gap:
+            missing = (n >= tl.load(L)) & (n < tl.load(L) + tl.load(Base))
+            keys = tl.where(missing, -1, keys)
         if not PV:
             k = _source(KC, KV, KD, L, Base, keys, head, d, Local, Spec)
             q = tl.load(
@@ -83,6 +87,8 @@ def _attention(
             dot = tl.dot(q, tl.trans(k)).to(tl.bfloat16).to(tl.float32)
             dist = p[:, None] - n[None, :]
             valid = (row[:, None] < T) & (dist >= 0)
+            if Gap:
+                valid = valid & (~missing[None, :])
             bias = tl.load(
                 Rel + (row[:, None] * 24 + h[:, None]) * 1024 + dist,
                 valid & (dist < 1024),
@@ -132,6 +138,9 @@ def attention(q, rel, sink, cache, ver, pos, length, local, branch=None):
     """ver and branch KV are [2,width,8,128]. No speculative ring writes."""
     t = len(q)
     base, draft = (length, ver) if branch is None else branch
+    gap = ver is None
+    if gap:
+        ver = draft
     size = 2048 if local else cache.size(1)
     assert size & (size - 1) == 0
     scores = torch.empty((t, 24, size), device=q.device, dtype=q.dtype)
@@ -153,7 +162,7 @@ def attention(q, rel, sink, cache, ver, pos, length, local, branch=None):
         base,
         rel,
     )
-    cfg = (t, size, 16 if 3 * t <= 16 else 32, 64, local, branch is not None)
+    cfg = (t, size, 16 if 3 * t <= 16 else 32, 64, local, branch is not None, gap)
     _attention[grid](*args, sink, scores, *cfg, False, num_warps=4)
     _softmax[(t * 24,)](scores, sink, probs, pos, size, local, num_warps=4)
     _attention[grid](*args, probs, partial, *cfg, True, num_warps=4)

@@ -55,6 +55,7 @@ def diagnose(w, tok, dest, native=False):
 
     from lcs.engines.inkling2_engine import Engine, prefill
     from lcs.engines.inkling2_engine import dense as mm
+    from lcs.engines.inkling2_indexed import indexed
     from lcs.engines.inkling2_moe import experts, moe, ordered
 
     rows = {}
@@ -79,6 +80,7 @@ def diagnose(w, tok, dest, native=False):
                 layer = w.layers[w.layout.physical[s]]
                 x = ref[s, "min"]
                 y = ref[s, "m"]
+                dif["indexed"] = (indexed(x, layer, e.valid, None) != y).sum()
                 dif["moe"] = (moe(x, layer, e.valid) != y).sum()
                 dif["ordered"] = (ordered(x, layer) != y).sum()
                 p = linear(x.float(), layer.router_w).sigmoid()

@@ -49,3 +49,21 @@ Gate0 本地隔离 Python 第一次缺 safetensors（收集退出 2），使用 
 ### 候选 3/10，修改前
 
 保留快速路径，增加独立的原生单行算子路径，验证 M=1、严格 attention 长度与缓存状态。分别检测 cuBLAS 单行、BMM、索引专家的归约差异及静态 padding 和动态长度的边界。诊断或慢数值路径不作为 Gate2 和配对计时分母。仅当最终部署配置同样通过 Gate1 才可进入 Gate2。
+
+候选 3 提交 2876adf78c974a8912622731dfb29125d6fdd4ac。Gate0 13 passed、diff 退出 0。A10 GPU0，$RUN/r3-gemv（check_inkling2.py gemv，退出 0）确认两组专家的 GEMV 沿 K 步长 16 逐路累加，再合并 8、4、2、1。BMM 改变结果。$RUN/r3-ar（check_inkling2.py ar --cases mini3 --reuse "$RUN/r1-ar" --diagnostic --native，退出 1），Mini 实长控制路径 224/224 teacher，最大绝对误差 0.642754，平均/最大单步 MAE 0.004092/0.136696，其中 6 组全词表逐位相同。固定长度图仍有 4 个 teacher 分歧，最大绝对误差 8.68853。失败项保留，不用慢控制路径计分。
+
+### 候选 4/10，修改前
+
+按观测的 16 路归约设计专用 BF16 索引 GEMV，测试 T=1..6 和两种权重排布。将验证道的真实长度注意力移到分段图之间，图重放使用上一周期已返回的长度，无层间主机同步。使用同一数值路径实现 LCS、独立 Early Coda、TailOnly、S 槽和回滚验证，逐个门禁推进。若 Gate1 未通过，不启动 Gate2/3。
+
+候选 4 本地格式化后 ruff check --select F,I --fix 退出 1，未到 pytest，未提交、未同步、未占用 GPU。静态检查指出跨 tick 草稿变量及被 del 的闭包 lv。按保守口径计一轮。
+
+### 候选 5/10，修改前
+
+初始化跨 tick 的状态变量，分离独立策略测试和强制干预引擎的生命周期。继续候选 4 未运行的 CPU、索引算子和 Gate1 差分检查。
+
+候选 5 本地 ruff 退出 0，pytest 退出 1，15 passed、1 failed。新 SWA 环绕测试发现第二段 ring 切片误选 head 轴。未提交、未启动 GPU。
+
+### 候选 6/10，修改前
+
+修正 SWA 第二段切片，检查相邻路径，继续原 Gate0 和 GPU 门禁。保留触发问题的环绕测试。

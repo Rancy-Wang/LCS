@@ -134,6 +134,12 @@ def run(a, work):
     )
     dump(root / "worker.json", meta)
     with torch.inference_mode():
+        if a.stage == "indexed":
+            from inkling2_gemv import gemv_test, shape_test
+
+            gemv_test(root)
+            shape_test(root)
+            return
         if a.stage == "gemv":
             from inkling2_gemv import inspect_gemv
 

@@ -51,7 +51,7 @@ def gate2(a, w, tok, dest):
             for _ in range(3)
         ]
         print("Legacy", output["legacy_ms"])
-    for direct in (False, True):
+    for direct in (True,):
         eng = Engine(w, direct=direct)
         eng.capture(pf)
         times = []
@@ -73,9 +73,7 @@ def gate2(a, w, tok, dest):
         assert output.setdefault("tokens", seq) == seq
         print(name, times, output["hbm_ms"])
         del eng
-    output["winner"] = min(
-        ("direct", "grouped"), key=lambda s: statistics.median(output[s])
-    )
+    output["winner"] = min(("direct",), key=lambda s: statistics.median(output[s]))
     best = statistics.median(output[output["winner"]])
     output["ms"] = best
     dump(dest / "ar-cost.json", output)

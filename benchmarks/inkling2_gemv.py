@@ -68,3 +68,98 @@ def inspect_gemv(dest):
         print("Kernels", names)
     except RuntimeError as exc:
         print("Optional kernel names unavailable", str(exc))
+
+
+def gemv_test(dest):
+    import torch
+    import torch.nn.functional as F
+    from inkling2_run import dump
+
+    from lcs.engines.inkling2_indexed import project
+
+    data = []
+    kw = dict(dtype=torch.bfloat16, device="cuda")
+    for K in [2304, 1152]:
+        w = torch.randn(16, 2304, K, **kw)
+        packed = w.view(16, 36, 64, K // 16, 16).transpose(2, 3).contiguous().view_as(w)
+        for t in [1, 2, 3, 4, 5, 6]:
+            ids = torch.randint(0, 16, (t, 8), device="cuda", dtype=torch.int32)
+            x = torch.randn(t if K == 2304 else 8 * t, K, **kw)
+            ref = torch.cat(
+                [
+                    F.linear(x[i // 8 if K == 2304 else i][None], w[j])
+                    for i, j in enumerate(ids.flatten().tolist())
+                ]
+            )
+            for use, weight in [(False, w), (True, packed)]:
+                out = project(x, weight, ids, K == 2304, use)
+                bad = int((out != ref).sum())
+                start, end = (
+                    torch.cuda.Event(enable_timing=True),
+                    torch.cuda.Event(enable_timing=True),
+                )
+                start.record()
+                for _ in range(48):
+                    project(x, weight, ids, K == 2304, use)
+                end.record()
+                end.synchronize()
+                us = start.elapsed_time(end) * 1000 / 48
+                row = dict(t=t, k=K, packed=use, bad=bad, us=us)
+                data.append(row)
+                print(row)
+    dump(dest / "indexed.json", data)
+
+
+def shape_test(dest):
+    import torch
+    import torch.nn.functional as F
+    from inkling2_run import dump
+
+    kw = dict(dtype=torch.bfloat16, device="cuda")
+    data = []
+    for L in (
+        23,
+        24,
+        25,
+        32,
+        33,
+        55,
+        127,
+        128,
+        129,
+        130,
+        136,
+        143,
+        1023,
+        1024,
+        1025,
+        1201,
+        2049,
+    ):
+        # BF16 QK and PV with static right padding. Test masking and
+        # unnormalised scores separately from the value reduction.
+        q = torch.randn(24, 1, 128, **kw)
+        k = torch.randn(24, L, 128, **kw)
+        v = torch.randn(24, L, 128, **kw)
+        x = q @ k.transpose(1, 2)
+        s = torch.randn(24, 1, L + 1, **kw)
+        p = s.float().softmax(-1).bfloat16()
+        out = p[:, :, :-1] @ v
+        for m in sorted(
+            {(L + 7) // 8 * 8, (L + 127) // 128 * 128, 1024 if L <= 1024 else 4096}
+        ):
+            kp = F.pad(k, (0, 0, 0, m - L))
+            vp = F.pad(v, (0, 0, 0, m - L))
+            xp = q @ kp.transpose(1, 2)
+            pp = F.pad(s, (0, m - L), value=-torch.inf).float().softmax(-1).bfloat16()
+            op = F.pad(p[:, :, :-1], (0, m - L)) @ vp
+            row = dict(
+                L=L,
+                m=m,
+                qk=int((xp[:, :, :L] != x).sum()),
+                p=int((pp[:, :, : L + 1] != p).sum()),
+                pv=int((op != out).sum()),
+            )
+            data.append(row)
+            print(row)
+    dump(dest / "shape.json", data)
