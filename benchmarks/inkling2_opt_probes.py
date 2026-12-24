@@ -11,7 +11,7 @@ def micro(a, w, tok, dest):
     import torch
     import torch.nn.functional as F
 
-    from lcs.engines.inkling2_fast import gated, grouped, mat, mix_rows
+    from lcs.engines.inkling2_fast import bmv, gated, grouped, mat, mix_rows
     from lcs.engines.inkling2_graph import target_attention
     from lcs.engines.inkling2_native import verifier_conv
     from lcs.engines.inkling2_online import online
@@ -40,6 +40,21 @@ def micro(a, w, tok, dest):
         old = results.get(label, [0, 0, 0])
         results[label] = [old[0] + 1, max(old[1], e[0]), max(old[2], e[1])]
 
+    controls = {}
+    for t in range(1, 7):
+        for n, k in ((128, 2304), (4608, 64)):
+            x = rand(t, k, dtype=fp)
+            v = rand(n, k, dtype=fp)
+            y = bmv(x, v)
+            ref = torch.bmm(x[:, None], v.T.expand(t, -1, -1))[:, 0]
+            single = torch.cat(
+                [torch.bmm(row[None, None], v.T[None])[:, 0] for row in x]
+            )
+            controls[f"bmm-{t}-{k}"] = int((ref != single).sum())
+            check("fp", y, ref, 0.0001, 0.002)
+            assert torch.equal(y, torch.cat([bmv(row[None], v) for row in x]))
+    dump(dest / "bmm.json", controls)
+    print("BMM", controls)
     for t in range(1, 7):
         for n in range(1, 6):
             for q in [1, 3, 48]:
@@ -90,6 +105,22 @@ def micro(a, w, tok, dest):
                 )
                 ref = target_attention(length, q, rel, sink, cache, tail, local)
                 check("online", y, ref, 0.002, 0.03)
+                # Publish one AR row at a time and compare the wide tile.
+                single = cache.clone()
+                for j in range(t):
+                    ar = online(
+                        q[j : j + 1],
+                        rel[j : j + 1],
+                        sink[j : j + 1],
+                        single,
+                        tail[:, j : j + 1],
+                        p[j : j + 1],
+                        scalar(length + j),
+                        scalar(1),
+                        local,
+                    )
+                    check("causal", ar, y[j : j + 1], 0, 0)
+                    single[:, (length + j) % single.size(1)] = tail[:, j]
                 # Private query at the same position, reading V up to t-1.
                 draft = tail[:, t - 1 : t].contiguous()
                 z = online(

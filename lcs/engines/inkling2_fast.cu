@@ -300,3 +300,19 @@ extern "C" void experts(cudaStream_t s,const bf* x,const bf* gu,const bf* down,
     else tensor_project<1152,false,false><<<grid,128,0,s>>>(down,act,ids,jobs,temp,pairs);
     weighted<<<dim3(18,rows),128,0,s>>>(temp,ids,p,y,pairs,splits);
 }
+
+// A fixed tree for the FP32 gate and router products. The batch dimension
+// is independent of the reduction dimension and never changes the tree.
+template<int K>
+__global__ void fp_rows(const float* x,const float* w,float* y,int n){
+    int row=blockIdx.x*4+threadIdx.x/32, j=blockIdx.y, lane=threadIdx.x%32;
+    float acc=0;
+    #pragma unroll 2
+    for(int i=lane;i<K;i+=32)acc+=w[row*K+i]*x[j*K+i];
+    acc=reduce(acc);
+    if(!lane)y[j*n+row]=acc;
+}
+extern "C" void fp_batch(cudaStream_t s,const float* x,const float* w,float* y,int m,int n,int k){
+    if(k==64)fp_rows<64><<<dim3(n/4,m),128,0,s>>>(x,w,y,n);
+    else fp_rows<2304><<<dim3(n/4,m),128,0,s>>>(x,w,y,n);
+}

@@ -244,6 +244,9 @@ def verify(a, w, tok, dest):
         ns=a.ns,
     )
     dump(dest / "config.json", cfg)
+    from inkling2_opt_checks import inspect_rows
+
+    inspect_rows(w, tok, dest, cfg)
     check_hf(a, w, tok, dest, cfg)
     cost(w, tok, dest, cfg)
     rollback(w, tok, dest, cfg)

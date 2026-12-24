@@ -106,3 +106,50 @@ def rollback(w, tok, dest, cfg):
             rows.append(dict(length=pf["length"], mode=mode, tokens=seq, cycles=cycles))
             dump(dest / "lcs.json", rows)
             print("DET1", size, mode, len(seq), len(cycles))
+
+
+def inspect_rows(w, tok, dest, cfg):
+    """Locate the earliest unequal layer on identical, forced verifier inputs."""
+    import torch
+
+    from lcs.engines.inkling2_engine import prefill
+    from lcs.engines.inkling2_fast import FastEngine, FastLCS
+
+    pf = prefill(w, probe(tok, 0))
+    ar = FastEngine(w, trace=True, **cfg)
+    lv = FastLCS(w, trace=True, **cfg)
+    ar.start(pf, 16)
+    lv.start(pf, 16)
+    ar.step()
+    lv.step()
+    assert ar.read() == lv.read()
+    inputs = [int(ar.tokens[0])]
+    snapshots = []
+    for _ in range(ar.r):
+        ar.step()
+        inputs += ar.read()
+        snapshots.append(ar.debug.copy())
+    lv.tokens.copy_(torch.tensor(inputs[:-1], device=w.device))
+    lv.width.fill_(ar.r)
+    lv.slots = ar.r
+    lv.step()
+    data = []
+    for j, snap in enumerate(snapshots):
+        errs = []
+        for key, value in snap.items():
+            other = lv.debug[key][j : j + 1]
+            errs.append((value != other).sum())
+        counts = torch.stack(errs).tolist()
+        first = []
+        for key, n in zip(snap, counts, strict=True):
+            if n:
+                u = snap[key].float()
+                v = lv.debug[key][j : j + 1].float()
+                first.append((key, n, float((u - v).abs().max())))
+                if len(first) >= 10:
+                    break
+        print("Wide row", j, first[:3])
+        data.append(dict(row=j, mismatched=sum(counts), first=first))
+    dump(dest / "rows.json", data)
+    assert lv.read() == inputs[1:]
+    assert torch.equal(ar.cache.conv, lv.cache.conv)
