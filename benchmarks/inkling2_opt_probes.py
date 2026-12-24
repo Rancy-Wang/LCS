@@ -6,10 +6,12 @@ from inkling2_run import dump
 
 
 def micro(a, w, tok, dest):
+    import statistics
+
     import torch
     import torch.nn.functional as F
 
-    from lcs.engines.inkling2_fast import gated, grouped, mix_rows
+    from lcs.engines.inkling2_fast import gated, grouped, mat, mix_rows
     from lcs.engines.inkling2_graph import target_attention
     from lcs.engines.inkling2_native import verifier_conv
     from lcs.engines.inkling2_online import online
@@ -111,6 +113,50 @@ def micro(a, w, tok, dest):
                 assert torch.equal(y[0], yy[0])
     dump(dest / "operators.json", results)
     print("Attention controls", results)
+
+    def latency(f):
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            g = torch.cuda.CUDAGraph()
+            for _ in range(3):
+                f()
+            g.capture_begin()
+            for _ in range(3):
+                f()
+            g.capture_end()
+            samples = []
+            for _ in range(3):
+                lo, hi = (
+                    torch.cuda.Event(enable_timing=True),
+                    torch.cuda.Event(enable_timing=True),
+                )
+                lo.record()
+                for _ in range(18):
+                    g.replay()
+                hi.record()
+                hi.synchronize()
+                samples.append(1000 * lo.elapsed_time(hi) / 54)
+        return round(statistics.median(samples), 2)
+
+    timings = {}
+    for t in [1, 3, 5, 6]:
+        x = rand(t, 2304)
+        z = rand(t, 3072)
+        matrices = [
+            (x, rand(6552, 2304) / 48),
+            (x, rand(2048, 2304) / 48),
+            (z, rand(2304, 3072) / 56),
+        ]
+        for al in [True, False, "warp"]:
+            for u, wt in matrices:
+                check("dense", mat(u, wt, al), F.linear(u, wt), 0.0003, 0.032)
+                if al:
+                    assert torch.equal(mat(u[:1], wt, al), mat(u, wt, al)[:1])
+            timings[f"dense-{t}-{al}"] = latency(
+                lambda: [mat(u, wt, al) for u, wt in matrices]
+            )
+    print("Dense microseconds", timings)
     gu = rand(48, 2304, 2304) / 48
     down = rand(48, 2304, 1152) / 32
     lw = SimpleNamespace(gate_up_w=gu, down_w=down)
@@ -142,15 +188,23 @@ def micro(a, w, tok, dest):
                     .bfloat16()
                 )
             target = torch.stack(out)
-            for splits in [1, 2, 4]:
-                y = grouped(x, lw, ids, p, splits)
+            for splits, tensor in [
+                (k, mode) for mode in (False, True) for k in (1, 2, 4)
+            ]:
+                y = grouped(x, lw, ids, p, splits, tensor)
                 check("grouped", y, target, 0.003, 0.18)
+                if (t == 1 and stride == 0) or (t in (2, 4, 6) and stride == 3):
+                    timings[f"experts-{t}-{tensor}-{splits}"] = latency(
+                        lambda: grouped(x, lw, ids, p, splits, tensor)
+                    )
                 if t > 1:
-                    single = grouped(x[:1], lw, ids[:1], p[:1], splits)
+                    single = grouped(x[:1], lw, ids[:1], p[:1], splits, tensor)
                     check("shared", y[0], single[0], 1e-6, 1e-4)
                     holes = ids.clone()
                     holes[0] = 128
-                    z = grouped(x, lw, holes, p, splits)
+                    z = grouped(x, lw, holes, p, splits, tensor)
                     assert not z[0].count_nonzero() and torch.equal(z[1:], y[1:])
     dump(dest / "operators.json", results)
     print("PASS micro", results)
+    print("us", timings)
+    dump(dest / "latency.json", timings)

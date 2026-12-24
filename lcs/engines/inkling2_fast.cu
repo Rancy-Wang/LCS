@@ -175,6 +175,85 @@ __global__ void project(const bf* A,const bf* x,const int* ids,const Job* jobs,f
     switch(j.n){ROWS(1); ROWS(2); ROWS(3); ROWS(4); ROWS(5); ROWS(6);}
 }
 
+
+// One warp owns 16 output coordinates. Every warp reads each 16x16
+// weight tile once. An 8-column tensor instruction uses the compact job
+// indices as its B addresses, without staging a padded activation matrix.
+template<int K,bool Up,bool Single>
+__device__ __forceinline__ void mma_tile(const bf* w,const bf* x,float* out,
+                                         const int* which,int count,int pairs){
+    const int lane=threadIdx.x%32, r=lane/4, c=lane%4;
+    const int row=16*(threadIdx.x/32)+r;
+    const int j=Single?int(blockIdx.y):which[r<count?r:0];
+    const int p=Up?j/8:j;
+    const unsigned* a=reinterpret_cast<const unsigned*>(w+blockIdx.x*64*K+row*16)+c;
+    const unsigned* b=reinterpret_cast<const unsigned*>(x+p*K)+c;
+    float f0=0,f1=0,f2=0,f3=0;
+    #pragma unroll 4
+    for(int k=blockIdx.z;k<K/16;k+=gridDim.z){
+        const unsigned* v=a+k*512;
+        const unsigned* u=b+k*8;
+        asm volatile(
+            "mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32 "
+            "{%0,%1,%2,%3},{%4,%5,%6,%7},{%8,%9},{%0,%1,%2,%3};"
+            : "+f"(f0),"+f"(f1),"+f"(f2),"+f"(f3)
+            : "r"(v[0]),"r"(v[64]),"r"(v[4]),"r"(v[68]),"r"(u[0]),"r"(u[4]));
+    }
+    for(int l=0;l<2;l++){
+        int t=c*2+l;
+        if(t<count){
+            int ix=Single?int(blockIdx.y):which[t];
+            float* y=out+(blockIdx.z*pairs+ix)*H+blockIdx.x*64+row;
+            y[0]=l?f1:f0;
+            y[8]=l?f3:f2;
+        }
+    }
+}
+
+template<int K,bool Up,bool Single>
+__global__ void tensor_project(const bf* A,const bf* x,const int* ids,const Job* jobs,float* out,int pairs){
+    int i=blockIdx.y;
+    int e=ids[i];
+    if(e>=128)return;
+    if constexpr(Single){
+        mma_tile<K,Up,true>(A+e*H*K,x,out,nullptr,1,pairs);
+    }else{
+        int n=jobs[i].n;
+        if(n)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids,n,pairs);
+    }
+}
+
+// A warp consumes contiguous K vectors. Each warp reuses the same weight
+// load for every active row. The last warp handles the untied head's odd size.
+template<int M,int K>
+__global__ void dense_warp(const bf* x,const bf* w,bf* y,int n){
+    int row=blockIdx.x*4+threadIdx.x/32;
+    if(row>=n)return;
+    int lane=threadIdx.x%32;
+    float z[M]={};
+    #pragma unroll 3
+    for(int k=lane*8;k<K;k+=256){
+        Eight a=*reinterpret_cast<const Eight*>(w+row*K+k);
+        #pragma unroll
+        for(int j=0;j<M;j++){
+            Eight b=*reinterpret_cast<const Eight*>(x+j*K+k);
+            #pragma unroll
+            for(int i=0;i<8;i++) z[j]+=__bfloat162float(a.v[i])*__bfloat162float(b.v[i]);
+        }
+    }
+    #pragma unroll
+    for(int j=0;j<M;j++){
+        float sum=reduce(z[j]);
+        if(!lane)y[j*n+row]=__float2bfloat16_rn(sum);
+    }
+}
+
+extern "C" void dense_batch(cudaStream_t s,const bf* x,const bf* w,bf* y,int m,int n,int k){
+    #define DENSE(t) if(m==t){if(k==2304) dense_warp<t,2304><<<(n+3)/4,128,0,s>>>(x,w,y,n); \
+                  else dense_warp<t,3072><<<(n+3)/4,128,0,s>>>(x,w,y,n);}
+    DENSE(1); DENSE(2); DENSE(3); DENSE(4); DENSE(5); DENSE(6);
+}
+
 __device__ __forceinline__ float merge(const float* p,int i,int stride,int splits){
     float x=p[i];
     for(int j=1;j<splits;j++)x+=p[i+j*stride];
@@ -205,15 +284,19 @@ __global__ void weighted(const float* src,const int* ids,const float* p,bf* y,in
 
 extern "C" void experts(cudaStream_t s,const bf* x,const bf* gu,const bf* down,
                         const int* ids,const float* p,Job* jobs,float* temp,bf* act,
-                        bf* y,int rows,int splits){
+                        bf* y,int rows,int splits,int tensor){
     int pairs=8*rows;
     if(rows>1){
         cudaMemsetAsync(jobs,0,sizeof(Job)*pairs,s);
         schedule<<<1,64,0,s>>>(ids,jobs,pairs);
     }
     dim3 grid(36,pairs,splits);
-    project<2304,true><<<grid,128,0,s>>>(gu,x,ids,jobs,temp,pairs);
+    if(!tensor) project<2304,true><<<grid,128,0,s>>>(gu,x,ids,jobs,temp,pairs);
+    else if(rows==1) tensor_project<2304,true,true><<<grid,128,0,s>>>(gu,x,ids,jobs,temp,pairs);
+    else tensor_project<2304,true,false><<<grid,128,0,s>>>(gu,x,ids,jobs,temp,pairs);
     activate<<<dim3(9,pairs),128,0,s>>>(temp,act,ids,pairs,splits);
-    project<1152,false><<<grid,128,0,s>>>(down,act,ids,jobs,temp,pairs);
+    if(!tensor) project<1152,false><<<grid,128,0,s>>>(down,act,ids,jobs,temp,pairs);
+    else if(rows==1) tensor_project<1152,false,true><<<grid,128,0,s>>>(down,act,ids,jobs,temp,pairs);
+    else tensor_project<1152,false,false><<<grid,128,0,s>>>(down,act,ids,jobs,temp,pairs);
     weighted<<<dim3(18,rows),128,0,s>>>(temp,ids,p,y,pairs,splits);
 }

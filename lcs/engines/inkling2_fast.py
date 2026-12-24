@@ -38,7 +38,7 @@ def kernels():
             check=True,
         )
         lib = ctypes.CDLL(str(out))
-    for name in ("mix_rows", "gate_norm", "experts"):
+    for name in ("mix_rows", "gate_norm", "experts", "dense_batch"):
         getattr(lib, name).restype = None
     return lib
 
@@ -82,11 +82,27 @@ def mix_rows(blocks, h, q):
     return y.unbind(0)
 
 
+@lru_cache(maxsize=24)
+def extend(device, n):
+    return torch.arange(8, device=device).clamp_max(n - 1)
+
+
 def mat(x, w, aligned):
     # A fixed tensor-core M tile gives AR and verification identical GEMM
     # arithmetic. Also time the native M=1 dispatch independently.
+    if aligned == "warp" and w.shape[0] >= 1024:
+        assert (
+            x.is_contiguous()
+            and w.is_contiguous()
+            and x.dtype == w.dtype == torch.bfloat16
+        )
+        assert w.size(1) == x.size(1) and w.size(1) in (2304, 3072) and 1 <= len(x) <= 6
+        y = x.new_empty((len(x), len(w)))
+        invoke(kernels().dense_batch, x, w, y, len(x), len(w), w.size(1))
+        return y
     if aligned:
-        return F.linear(F.pad(x, (0, 0, 0, 8 - len(x))), w)[: len(x)]
+        # A single indexed load fills the full tensor-core tile.
+        return F.linear(x.index_select(0, extend(x.device, len(x))), w)[: len(x)]
     return F.linear(x, w)
 
 
@@ -106,7 +122,7 @@ def gated(x, m, lw, name, w, aligned):
     return out
 
 
-def grouped(x, lw, ids, weights, splits):
+def grouped(x, lw, ids, weights, splits, tensor=False):
     rows = len(x)
     assert x.is_contiguous() and x.dtype == torch.bfloat16 and 1 <= rows <= 6
     assert ids.dtype == torch.int32 and ids.is_contiguous() and ids.shape == (rows, 8)
@@ -132,15 +148,17 @@ def grouped(x, lw, ids, weights, splits):
         y,
         rows,
         splits,
+        int(tensor),
     )
     return y
 
 
 class FastEngine(Engine):
-    def __init__(self, w, *, splits=2, aligned=True, ns=8, **kw):
+    def __init__(self, w, *, splits=2, aligned=True, ns=8, tensor=False, **kw):
         super().__init__(w, **kw)
         assert self.fast and self.cache.cap <= 8192 and self.fusion.route_ok
         self.segmented = False
+        self.tensor = tensor
         self.ns = ns
         self.splits = splits
         self.aligned = aligned
@@ -271,7 +289,7 @@ class FastEngine(Engine):
         ids, wt = ops.route(probs, top, valid)
         if self.trace:
             self.routes[self.phase, s] = ids
-        out = grouped(m, lw, ids, wt, self.splits)
+        out = grouped(m, lw, ids, wt, self.splits, self.tensor)
         self.mark("sconv")
         z = conv(out, lw.post_mlp_conv_w, 4352, nv, hist, rows, dh)
         return (x + z.float()).bfloat16(), blocks
