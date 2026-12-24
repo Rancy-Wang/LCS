@@ -15,6 +15,17 @@ and method. DET=0 has 25 explicitly recorded BF16-boundary divergences; it is
 at B=4 and slightly faster at B=8/16 on this fixture. DSpark is not always better
 than Base. See the report for complete decode/E2E and acceptance definitions.
 
+## Inkling-2-Mini and VarLoop
+
+The standalone text engines in `lcs/engines/inkling2_engine.py` and
+`lcs/engines/inkling2_lcs.py` support greedy B=1 on A100. Mini uses three
+passes. VarLoop supports three, four or five passes. See the
+[runbook](experiments/2026-12-24-inkling2-varloop-lcs/RUNBOOK.md),
+[correctness and calibration checks](experiments/2026-12-24-inkling2-varloop-lcs/GATES.md)
+and [paired Math500 results](experiments/2026-12-24-inkling2-varloop-lcs/RESULTS.md).
+All measured pairs agreed on tokens and stopping positions. LCS was slower
+in aggregate at every tested depth.
+
 ## Runtime
 
 `BatchEngine` supplies plain AR for B=1/2/4/8/16. `LCSEngine` implements Q_VER=4,

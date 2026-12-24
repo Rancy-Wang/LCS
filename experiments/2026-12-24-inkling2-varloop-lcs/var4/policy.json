@@ -1,0 +1,11 @@
+{
+  "R": 4,
+  "policy": "single",
+  "dec_k": 0,
+  "ok": true,
+  "cycles": 46,
+  "delivered": 144,
+  "gamma": 3.130434782608696,
+  "cycle_ms": 93.18982080920883,
+  "cost_ms": 29.76897053627504
+}

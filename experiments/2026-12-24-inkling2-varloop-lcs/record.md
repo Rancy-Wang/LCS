@@ -101,3 +101,25 @@ Gate1，$RUN/r8-ar 和 $RUN/r8-diag 均退出 1（check_inkling2.py ar --reuse "
 
 按 ATen 的连续 2304 维归约方式确定线程数与向量宽度，不再依次猜测。扩增独立随机和异常尺度输入自检，保持逐位门槛并校正 L2 clip 运算顺序。若不完全一致就保留原生算子。整体依次重测 HF、强基线与 LCS。
 同时核查 LCS 的形状敏感项，输出归一化固定为单行归约，动态卷积保持与 AR 一致的滞后维度步长，原生 Q/K/V 回退逐行处理。
+
+候选 9 提交 56a7a4b3dfb9a78ddc9d751b1e65ea27905716fa。Gate0 17 passed，ruff 与 diff 检查退出 0。A10 GPU0，$RUN/r9-ar，check_inkling2.py ar --reuse "$RUN/r6-ar"，退出 0。五种 2304 维归约形状、四种投影、消息混合、输出门控和路由均通过算子自检。Mini 224/224，平均 MAE 0.00409165、最大单步 0.13669543、最大绝对误差 0.64275360，VarLoop 三种深度各 224/224 且全词表误差为 0。teacher 与 free 一致。预留峰值依次 52.012、52.043、53.219、53.371 GiB。Mini 与 VarLoop 各抽查 1,990,656 值，无差异。VarLoop 三种深度共用同一份物理权重和解量化核查。
+
+Gate2，$RUN/r9-cost，bench_inkling2_ops.py ar 退出 0。同卡 2K+128、每组三次，中位延迟 Mini 21.30544 ms，旧 Mini 21.180，历史 21.335，门槛 22.239。VarLoop R3/4/5 依次 21.28787、27.12714、32.97652 ms。估算 HBM 理想读取下界 4.83403、5.95034、7.06664 ms。使用完整验证版 AR 算子，DET0 不执行逐步断言。峰值预留 51.613 GiB。
+
+Gate3，$RUN/r9-lcs，check_inkling2.py lcs 退出 0。四配置各 5 个前缀 × 自然和强制两种模式，共 528 个周期、1,280 个 decode 位置，逐周期全词表 logits、greedy、已发布 Global 和 SWA KV、SConv raw 状态逐位一致，单步 eager 与图相同。发布前向拒绝尾部、独立草稿和 early/snapshot 写 NaN。强制输入的部分接受周期依次 55/55/50/45，Archive 命中 35/30/20/15。独立无毒丸策略测试含 Single、TailOnly、Dense，R4/5 加测 Pivot2、Start2。预留显存最高 53.652 GiB。合成序列均跑到上限，EOS/PAD 裁剪路径另有 CPU 用例。
+
+独立校准，$RUN/r9-calib，bench_inkling2_ops.py calibrate --cases var3,var4,var5 退出 0，最高预留 51.250 GiB。3 条非评测 prompt，每条 48 个 decode 位置，每个 R 先测跨 pass 一致率、专家重叠和唯一专家数。8+12+12 个配置均与 AR 输出相同。R3 TailOnly、dec_k=1，23.0424 ms/token。R4 Single、dec_k=0，29.7690。R5 TailOnly、dec_k=1，44.0149。R3 的 Sparse 和 Dense 等价，R4 的 Pivot2 和 Dense 等价，均保留实测项。
+
+| R | 冻结策略 SHA256 |
+|---|---|
+| 3 | e65532639f7a8ad3f4f94c142b5a7df1b8f6b6469d46d42e76e39a1e4067ea6c |
+| 4 | 27d667f5d9ecec7fc6df6171881f7a68f8fab1a2ce3ab58fd7923f9513e42ffe |
+| 5 | 789fde92e85f6220429b9b259f81f5c8d3df944445e2fad1a346d438324b897e |
+
+A10 08:47:18 UTC 确认策略哈希、test 干净和 GPU0 空闲，08:47:19 启动 $RUN/r9-math，bench_inkling2_math500.py math --cases var3,var4,var5 --policy "$RUN/r9-calib"。固定 20 题且不回看修改策略。
+
+Gate4 正式计时，$RUN/r9-math 于 09:39:55 UTC 完成，退出 0，监控无外部进程。DET1 每 R 5/5 分层序列一致，R3/4/5 分别 1,898、1,372、1,392 个输出 token。DET0 每 R 20/20 题 ABBA 四次完全一致。按每种深度每题计一次，共 23,730 个输出 token。三个深度均仅 232 触及 1024 上限。每 R 吞吐按两次计时求均值后汇总，decode 加速比分别 0.88162、0.89002、0.89601，E2E 分别 0.88720、0.89562、0.90107。预留最高 51.316 GiB。无总体加速，保留结果，不使用正式题集重选策略。
+
+独立 profiling，$RUN/r9-profile，profile_inkling2.py profile --cases var3,var4,var5 --policy "$RUN/r9-calib"，退出 0。各方法每深度测第 86 题前 16 个周期，预留峰值 51.244 GiB。AR 每深度 16 个输出、LCS 分别 37/45/46 个，全部与正式输出对应前缀一致。原始逐周期 CUDA 事件文件留在远端。summarize_inkling2.py 读取六个 r9 作业生成 $RUN/report，退出 0。六个作业的 Git HEAD 与测试提交一致，全部监控无异常、无外部进程，结束时 GPU0 显存均为 0 MiB。
+
+交叉复核 240 次计时输出、15 份 DET1 序列、归档策略文件 SHA256、EOS 位置、正式交付计数和逐题汇总，退出 0。summary.json 与 pairs.csv 回传后 SHA256 与远端相同。另据原始周期记录区分含 EOS 的 token 命中率与实际额外交付率，见 [结果](RESULTS.md) 和 [接受统计](acceptance.csv)。实测部署使用分段图、逐行实长目标注意力和索引专家计算，未使用初始计划的整周期单图。最终候选在测试范围内通过正确性门槛，单卡未见总体加速。已用 9/10 轮，停止修改，剩余轮次未使用。最后的汇总提交仅含文档和测量结果。
