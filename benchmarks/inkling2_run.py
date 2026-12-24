@@ -247,7 +247,8 @@ def run(a, work):
                 del hf
                 gc.collect()
                 torch.cuda.empty_cache()
-                if not a.native and (checking or a.stage not in ("ar", "tune")):
+                opt = Path(sys.argv[0]).name == "bench_inkling2_opt.py"
+                if not a.native and (opt or checking or a.stage not in ("ar", "tune")):
                     pack_experts(w)
                 last = path
             print("Model ready", time.ctime(), torch.cuda.memory_allocated() / 2**30)

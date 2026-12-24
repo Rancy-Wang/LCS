@@ -25,3 +25,8 @@ A10 经 X5，14:58 UTC 复查 GPU0 A100-SXM4-80GB GPU-28724466-676c-013c-747a-ae
 合并新内核、批量引擎、窄图及验证入口，先测算子数学和分组语义，再按门禁推进。全程沿用旧预填充与原始量化权重。
 
 候选 1 的本地 ruff format、ruff check --select F,I --fix、隔离环境 pytest -q tests 和 diff 均退出 0，19 passed。先用 micro 验证合成张量，再用 tune 核实分桶执行及 split 候选，verify 按模型执行 HF、旧/新 AR 和强制回滚。新引擎的 BF16 gate 在 224 位置按模型检查平均 MAE <0.5，top1 不同率不超过 5%，HF top1 与 top2 margin 大于 1 的分歧需先定位再继续。实测阈值仅用于筛查异常，不复刻原 16-lane 算术。
+
+候选 1 提交 b5ca44b，A10 $RUN/r1-micro 退出 1，残差/门控/卷积合成对照通过，Triton 默认流水线需要 167936 B 共享内存，SM80 上限 166912 B。未进入模型验证，GPU 已释放。
+
+### 候选 2/10，修改前
+限制在线 attention 的编译流水级数为 1。修复新 tune 阶段与原先同名阶段的预打包条件，确保旧/新引擎使用相同的打包权重。先复跑 micro，再执行核对照。

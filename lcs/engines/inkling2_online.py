@@ -151,6 +151,7 @@ def online(q, rel, sink, cache, ver, pos, length, width, local, branch=None, ns=
         ns,
         64,
         num_warps=4,
+        num_stages=1,
     )
     _join[(t * 24,)](o, m, l, y, ns, num_warps=2)
     return y
