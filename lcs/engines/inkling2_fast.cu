@@ -316,3 +316,60 @@ extern "C" void fp_batch(cudaStream_t s,const float* x,const float* w,float* y,i
     if(k==64)fp_rows<64><<<dim3(n/4,m),128,0,s>>>(x,w,y,n);
     else fp_rows<2304><<<dim3(n/4,m),128,0,s>>>(x,w,y,n);
 }
+
+// FP32 router logits, 128 real experts, eight winners. A warp handles
+// one token. Ordered integer keys allow SM80's single warp max instruction
+// to compare signed FP32 scores (including negative bias).
+__device__ __forceinline__ unsigned ordered(float x){
+    unsigned v=__float_as_uint(x==0.f?0.f:x);
+    return (v>>31)?~v:(v^0x80000000U);
+}
+__global__ void route_rows(const float* logits,const float* bias,
+                           const bool* valid,int* ids,float* weights){
+    int j=blockIdx.x, t=threadIdx.x;
+    if(!valid[j]){
+        if(t<8){ids[8*j+t]=128;weights[8*j+t]=0;}
+        return;
+    }
+    float prob[4];
+    unsigned scores[4];
+    #pragma unroll
+    for(int i=0;i<4;i++){
+        int e=t+32*i;
+        prob[i]=1.f/(1.f+expf(-logits[128*j+e]));
+        scores[i]=ordered(prob[i]+bias[e]);
+    }
+    int winner=0;
+    float weight=0;
+    #pragma unroll
+    for(int k=0;k<8;k++){
+        unsigned hi=max(max(scores[0],scores[1]),max(scores[2],scores[3]));
+        hi=__reduce_max_sync(0xffffffff,hi);
+        int e=128;
+        #pragma unroll
+        for(int i=0;i<4;i++)if(scores[i]==hi)e=min(e,t+32*i);
+        int which=__reduce_min_sync(0xffffffff,e);
+        float local=0;
+        #pragma unroll
+        for(int i=0;i<4;i++){
+            if(which==t+32*i){scores[i]=0;local=prob[i];}
+        }
+        float p=__shfl_sync(0xffffffff,local,which%32);
+        if(t==k){winner=which;weight=p;}
+    }
+    if(t<8){
+        float den=weight;
+        #pragma unroll
+        for(int i=1;i<=4;i*=2)den+=__shfl_down_sync(255,den,i);
+        den=__shfl_sync(255,den,0);
+        int rank=0;
+        #pragma unroll
+        for(int i=0;i<8;i++)rank+=__shfl_sync(255,winner,i)<winner;
+        ids[8*j+rank]=winner;
+        weights[8*j+rank]=weight/(den+1.e-20f)*8.f;
+    }
+}
+extern "C" void route_batch(cudaStream_t s,const float* logits,const float* bias,
+                             const bool* valid,int* ids,float* weights,int m){
+    route_rows<<<m,32,0,s>>>(logits,bias,valid,ids,weights);
+}

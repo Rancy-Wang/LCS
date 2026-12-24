@@ -38,7 +38,14 @@ def kernels():
             check=True,
         )
         lib = ctypes.CDLL(str(out))
-    for name in ("mix_rows", "gate_norm", "experts", "dense_batch", "fp_batch"):
+    for name in (
+        "mix_rows",
+        "gate_norm",
+        "experts",
+        "dense_batch",
+        "fp_batch",
+        "route_batch",
+    ):
         getattr(lib, name).restype = None
     return lib
 
@@ -111,6 +118,8 @@ def bmv(x, w):
         x.is_contiguous() and w.is_contiguous() and x.dtype == w.dtype == torch.float32
     )
     assert x.size(1) == w.size(1) and w.size(1) in (64, 2304) and len(w) % 4 == 0
+    if w.size(1) == 2304:
+        return torch.bmm(x[:, None], w.T.expand(len(x), -1, -1))[:, 0]
     y = x.new_empty((len(x), len(w)))
     invoke(kernels().fp_batch, x, w, y, len(x), len(w), w.size(1))
     return y
@@ -126,6 +135,16 @@ def gated(x, m, lw, name, w, aligned):
     out = w.new_empty((len(x), 2304))
     invoke(kernels().gate_norm, x, m, fg, w, out, n, len(x))
     return out
+
+
+def route(logits, bias, valid):
+    assert logits.shape == (len(valid), 128) and bias.numel() == 128
+    assert logits.is_contiguous() and bias.is_contiguous() and valid.is_contiguous()
+    assert logits.dtype == bias.dtype == torch.float32 and valid.dtype == torch.bool
+    ids = logits.new_empty((len(valid), 8), dtype=torch.int32)
+    wt = logits.new_empty((len(valid), 8))
+    invoke(kernels().route_batch, logits, bias, valid, ids, wt, len(valid))
+    return ids, wt
 
 
 def grouped(x, lw, ids, weights, splits, tensor=False):
@@ -229,8 +248,7 @@ class FastEngine(Engine):
         query = ops.proj(query.contiguous().view(t, 24, 128), lw.q_norm_scale, 0)
         bias = ops.proj(bias.contiguous().view(t, 24, 16), lw.rel_norm_scale, 1)
         # The global position multiplier is one up to position 8191.
-        padded = bias.index_select(0, extend(bias.device, t))
-        rel = (padded.view(-1, 16) @ lw.rel_proj).view(8, 24, 1024)[:t]
+        rel = (bias.view(-1, 16) @ lw.rel_proj).view(t, 24, 1024)
         tap(input=h, qin=q, q=query, rel=rel, sink=sink)
         sink = sink.contiguous()
         if k is v:
@@ -299,15 +317,14 @@ class FastEngine(Engine):
         m = mix(mix_rows(blocks, x, lw.mlp_res_q)[0], 3, "m", lw.post_attn_ln)
         self.mark("moe")
         tap(att=att, o=o, mlp_input=m)
-        probs = bmv(m.float(), lw.router_w).sigmoid()
-        top = (probs + lw.router_bias).topk(8, sorted=True).indices
-        ids, wt = ops.route(probs, top, valid)
+        logits = bmv(m.float(), lw.router_w)
+        ids, wt = route(logits, lw.router_bias, valid)
         if self.trace:
             self.routes[self.phase, s] = ids
         out = grouped(m, lw, ids, wt, self.splits, self.tensor)
         self.mark("sconv")
         z = conv(out, lw.post_mlp_conv_w, 4352, nv, hist, rows, dh)
-        tap(probs=probs, ids=ids, weight=wt, out=out, z=z)
+        tap(logits=logits, ids=ids, weight=wt, out=out, z=z)
         return (x + z.float()).bfloat16(), blocks
 
     def head(self, state):

@@ -11,7 +11,7 @@ def micro(a, w, tok, dest):
     import torch
     import torch.nn.functional as F
 
-    from lcs.engines.inkling2_fast import bmv, gated, grouped, mat, mix_rows
+    from lcs.engines.inkling2_fast import bmv, gated, grouped, mat, mix_rows, route
     from lcs.engines.inkling2_graph import target_attention
     from lcs.engines.inkling2_native import verifier_conv
     from lcs.engines.inkling2_online import online
@@ -55,6 +55,31 @@ def micro(a, w, tok, dest):
             assert torch.equal(y, torch.cat([bmv(row[None], v) for row in x]))
     dump(dest / "bmm.json", controls)
     print("BMM", controls)
+    for t in range(1, 7):
+        x = rand(t, 24, 16)
+        rel = rand(16, 1024)
+        check("rel", x.reshape(-1, 16) @ rel, torch.cat([row @ rel for row in x]), 0, 0)
+        for _ in range(24):
+            raw = rand(t, 128, dtype=fp) * 2
+            bias = rand(128, dtype=fp) * 0.15
+            p = raw.sigmoid()
+            ref, perm = (p + bias).topk(8, dim=1).indices.sort(1)
+            wt = p.gather(1, ref)
+            wt = 8 * wt / wt.sum(1, keepdim=True)
+            valid = arange(t) >= 0
+            ids, wts = route(raw, bias, valid)
+            assert torch.equal(ids.long(), ref)
+            check("route", wts, wt, 2e-6, 1e-5)
+            valid[-1] = False
+            masked, z = route(raw, bias, valid)
+            assert (
+                torch.equal(ids[:-1], masked[:-1])
+                and (masked[-1] == 128).all()
+                and not z[-1].count_nonzero()
+            )
+        valid = arange(t) >= 0
+        ids, wts = route(raw * 0, bias * 0, valid)
+        assert torch.equal(ids.long(), arange(8).expand(t, -1)) and (wts == 1).all()
     for t in range(1, 7):
         for n in range(1, 6):
             for q in [1, 3, 48]:
