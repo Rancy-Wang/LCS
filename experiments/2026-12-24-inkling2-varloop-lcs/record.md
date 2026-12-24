@@ -93,3 +93,11 @@ $RUN/r7-ar，check_inkling2.py ar --reuse "$RUN/r6-ar"，退出 0，四组 896 �
 ### 候选 8/10，修改前
 
 SM80 CUDA 融合归一化、门控、路由排序、KV 展开及偏置，保持真实注意力长度。仅由本地 Git 提交的 .cu 编译，临时二进制留在本次运行的 TMPDIR。用非题库张量实测 ATen 的归约顺序，不能精确复现的算子保留原生实现。先做独立开销拆分及数值验证，再核验同卡性能门槛。
+
+候选 8 提交 08a259382d2a9d99238320c84f8dc6602d6b6658。17 passed、ruff 退出 0，提交前去除 .cu 文件末尾的空白行，git diff --cached --check 通过。$RUN/r8-tune 首次因 NFS 临时目录中映射的 .so 延迟释放而退出 1，未改代码，TMPDIR 改用 A10 /dev/shm 私有目录。$RUN/r8-tune2 同一提交退出 0，2K+64 为 21.341 ms，64 token 相同。带事件分项 ms 为 residual 5.275、qkv 2.631、sconv 2.276、normalize 0.461、attention 2.940、projection 1.916、moe 7.505、message 0.515、head 0.604、commit 0.028。该诊断结果因数值未达标不得作为配对分母。
+Gate1，$RUN/r8-ar 和 $RUN/r8-diag 均退出 1（check_inkling2.py ar --reuse "$RUN/r6-ar"，后者加 --diagnostic --cases mini3）。最大绝对误差 8.394，128 与 1023 自由生成不符。首个差异在物理层 13 的 MLP 输入，随后第 15 层 Q 输入及 slot 32 的 MLP 输入各一值不同。均为四个残差状态，8 组样本错误接受了 512 线程的四行归约，ATen 的线程形状对应 128。未进 Gate2。
+
+### 候选 9/10，修改前
+
+按 ATen 的连续 2304 维归约方式确定线程数与向量宽度，不再依次猜测。扩增独立随机和异常尺度输入自检，保持逐位门槛并校正 L2 clip 运算顺序。若不完全一致就保留原生算子。整体依次重测 HF、强基线与 LCS。
+同时核查 LCS 的形状敏感项，输出归一化固定为单行归约，动态卷积保持与 AR 一致的滞后维度步长，原生 Q/K/V 回退逐行处理。

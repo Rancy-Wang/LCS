@@ -21,7 +21,7 @@ from .inkling2_norm import (
     _q_norm_clip_log_kernel,
     _rel_norm_clip_log_kernel,
 )
-from .inkling2_prefill import prefill, scaled
+from .inkling2_prefill import clip, prefill, scaled
 from .inkling2_residual import block_mix, message_gate, rms
 from .inkling2_sconv import conv
 
@@ -158,6 +158,19 @@ class Engine:
             def apply(x, weight, threshold, i):
                 if ops is not None and i in ops.projs and self.cache.cap <= 8192:
                     return ops.proj(x[0], weight, i)[None]
+                if t > 1:
+                    return torch.cat(
+                        [
+                            scaled(
+                                x[0, j : j + 1],
+                                weight,
+                                threshold,
+                                pos[j : j + 1],
+                                lw.is_sliding or self.cache.cap <= 8192,
+                            )
+                            for j in range(t)
+                        ]
+                    )[None]
                 return scaled(
                     x[0],
                     weight,
@@ -202,13 +215,23 @@ class Engine:
         if ops is not None and 2 in ops.projs:
             key = ops.proj(kc.view(t, 8, 128), None, 2)
         else:
-            key = kc.view(t, 8, 128).float()
-            scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
-            key = (key * scale.clamp_max(1.0)).bfloat16()
+            xk = kc.view(t, 8, 128)
+            key = (
+                clip(xk, 512**0.5)
+                if t == 1
+                else torch.cat([clip(xk[j : j + 1], 512**0.5) for j in range(t)])
+            )
         if ops is not None and 3 in ops.projs:
             value = ops.proj(vc.view(t, 8, 128), None, 3)
         else:
-            value = norm(vc.view(t, 8, 128), dtype=torch.bfloat16)
+            xv = vc.view(t, 8, 128)
+            value = (
+                norm(xv, dtype=torch.bfloat16)
+                if t == 1
+                else torch.cat(
+                    [norm(xv[j : j + 1], dtype=torch.bfloat16) for j in range(t)]
+                )
+            )
         if self.trace:
             self.debug.update({(s, "q"): qr[0], (s, "k"): key, (s, "v"): value})
         length = self.cache.length
@@ -328,11 +351,11 @@ class Engine:
     def head(self, state):
         self.mark("head")
         h, blocks = state
-        y = norm(
-            residual(blocks, h, self.w.final_res_q, self.fusion)[0],
-            self.w.final_norm_w,
-            torch.bfloat16,
-        )
+        y = residual(blocks, h, self.w.final_res_q, self.fusion)[0]
+        if self.fusion is not None:
+            y = self.fusion.norm(y, self.w.final_norm_w)
+        else:
+            y = norm(y, self.w.final_norm_w, torch.bfloat16)
         return 30 * torch.tanh(self.linear(y, self.w.lm_head_w).float() / 30.0)
 
     def verify(self, *args):

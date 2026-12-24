@@ -79,6 +79,27 @@ def native_attention(q, rel, sink, cache, ver, pos, length, local, exact=None):
 
 def verifier_conv(x, w, off, nv, hist, raw, spec, dynamic=None):
     """Four samples for each V; the extra S sees only its own pass-one history."""
+    if dynamic is not None and len(x) > 1:
+        # Keep the true single-row lag strides for V and S. A transposed
+        # window and a concatenated window can reduce lag products differently.
+        ys = []
+        sl = slice(off, off + x.size(1))
+        seq = torch.cat((hist[:, sl], x[:nv]))
+        raw[:nv, sl].copy_(x[:nv])
+        for i in range(nv):
+            wts = w.T.view(8, 128, 4) + dynamic[i].float().view(1, 8, 1, 4)
+            z = seq[i : i + 4].T[None].float().flip(-1).reshape(1, 8, 128, 4)
+            ys.append((z * wts).sum(-1).reshape(1, -1))
+        if spec is not None:
+            sample = torch.cat([spec[:, sl], x[nv:]])
+            spec[:, sl].copy_(sample[1:])
+            wts = w.T.view(8, 128, 4) + dynamic[nv].float().view(1, 8, 1, 4)
+            ys.append(
+                (sample.T[None].float().flip(-1).reshape(1, 8, 128, 4) * wts)
+                .sum(-1)
+                .reshape(1, -1)
+            )
+        return ((torch.cat(ys) + x.float()) / 3.0).bfloat16()
     sl = slice(off, off + x.size(1))
     if nv:
         raw[:nv, sl].copy_(x[:nv])

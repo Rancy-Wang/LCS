@@ -114,7 +114,7 @@ __global__ void qkv_kernel(const bf* inp, const float* scale,bf* output,int head
             total+=__shfl_down_sync(W==16?0xffff:0xffffffff,total,delta);
         if(lane==0) {
             if constexpr(Value) temp[0]=rsqrtf(total*(1.f/D)+1.e-6f);
-            else temp[0]=fminf(1.f,(D==16?8.f:22.627416997969522f)/(sqrtf(total)+1.e-6f));
+            else temp[0]=fminf(1.f,(D==16?8.f:22.627416997969522f)*__frcp_rn(sqrtf(total)+1.e-6f));
         }
     }
     __syncthreads();

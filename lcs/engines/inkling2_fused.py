@@ -83,21 +83,21 @@ class Fusion:
         dev = "cuda"
         gen = torch.Generator(device=dev).manual_seed(930)
         for n in range(1, 6):
-            ref = []
-            for _ in range(8):
-                a = torch.randn((n, 2304), device=dev, generator=gen)
-                ref.append((a, rms(a)))
-            for v in (4, 2):
-                for width in (512, 256, 128):
-                    rule = width, v
-                    if all(torch.equal(y, self._rms(x, None, rule)) for x, y in ref):
-                        self.rules[n] = rule
-                        break
-                if n in self.rules:
-                    break
+            # ATen ReduceConfig on SM80, contiguous FP32 reduction of 2304
+            # values. Vector size 4, 512 threads shared among the rows.
+            width = 512 // (1 << (n.bit_length() - 1))
+            rule = (width, 4)
+            probes = []
+            for k in range(512):
+                x = torch.randn((1, n, 2304), device=dev, generator=gen)
+                if k % 2:
+                    x[..., ::23] *= 32.0
+                probes.append(torch.eq(rms(x), self._rms(x, None, rule)).all())
+            if bool(torch.stack(probes).all()):
+                self.rules[n] = rule
         for i, (heads, d) in enumerate([(24, 128), (24, 16), (8, 128), (8, 128)]):
-            bad = 0
-            for _ in range(48):
+            errors = []
+            for _ in range(4096):
                 x = (
                     torch.randn((1, heads, d), device=dev, generator=gen).bfloat16()
                     * 3.0
@@ -115,7 +115,8 @@ class Fusion:
                 else:
                     ref = rms(x).bfloat16()
                 out = self.proj(x, w, i)
-                bad += int((out != ref).sum())
+                errors.append((out != ref).sum())
+            bad = int(torch.stack(errors).sum())
             if bad == 0:
                 self.projs.append(i)
             print("projection check", i, bad)
@@ -175,6 +176,8 @@ class Fusion:
         assert x.dtype == torch.float32 and x.stride(-1) == 1 and x.shape[-1] == 2304
         if 1 in self.rules:
             return self._rms(x, w, self.rules[1])
+        if len(x) > 1:
+            return torch.cat([self.norm(row[None], w) for row in x])
         return rms(x, w).to(torch.bfloat16 if w is not None else torch.float32)
 
     def proj(self, x, w, kind):
