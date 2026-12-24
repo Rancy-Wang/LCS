@@ -43,18 +43,19 @@ def norm(x, w=None, dtype=torch.float32):
     return rms(x, w).to(dtype)
 
 
-def residual(blocks, h, query):
+def residual(blocks, h, query, ops=None):
+    block = block_mix if ops is None else ops.mix
     if len(h) > 1:
         # cuBLAS changes FP32 reductions across batch sizes. Do not let
         # the companion row change the order used for a verifier row.
         independent = [
-            residual(tuple(b[i : i + 1] for b in blocks), h[i : i + 1], query)
+            residual(tuple(b[i : i + 1] for b in blocks), h[i : i + 1], query, ops)
             for i in range(len(h))
         ]
         return tuple(torch.cat(rows) for rows in zip(*independent))
     if query.ndim == 3:
-        return tuple(z for q in query for z in block_mix(blocks, h, q))
-    return block_mix(blocks, h, query)
+        return tuple(z for q in query for z in block(blocks, h, q))
+    return block(blocks, h, query)
 
 
 class Engine:
@@ -71,9 +72,14 @@ class Engine:
     ):
         self.w = w
         self.layout = w.layout
+        self.fusion = None
         self.fast = getattr(w.layers[0], "packed", False)
         if self.fast:
             assert not native and segmented
+            from .inkling2_fused import fusion
+
+            self.fusion = fusion()
+        self.attend = target_attention if self.fusion is None else self.fusion.attention
         self.device = w.device
         self.r = self.layout.passes
         self.det = det
@@ -118,17 +124,26 @@ class Engine:
         if self.trace:
             self.layers[(self.phase, s)] = h.clone()
 
+        ops = self.fusion
+
         def mix(x, i, name, weight):
+            if ops is not None:
+                y = ops.message(x, None if msg is None else msg[i], lw, name, mm)
+                return ops.norm(y, weight)
             y = message_gate(x, None if msg is None else msg[i], lw, name, mm)
             return norm(y, weight, torch.bfloat16)
 
         if lw.is_sliding:
-            af = h.float() if not blocks else residual(blocks, h, lw.attn_res_q)[0]
+            af = (
+                h.float()
+                if not blocks
+                else residual(blocks, h, lw.attn_res_q, self.fusion)[0]
+            )
             q = mix(af, 0, "q", lw.in_ln_single)
             k = q if msg is None else mix(af, 1, "k", lw.in_ln_single)
             v = q if msg is None else mix(af, 2, "v", lw.in_ln_single)
         else:
-            af, kf, vf = residual(blocks, h, lw.attn_res_q)
+            af, kf, vf = residual(blocks, h, lw.attn_res_q, self.fusion)
             q = mix(af, 0, "q", lw.q_in_ln)
             k = mix(kf, 1, "k", lw.k_in_ln)
             v = mix(vf, 2, "v", lw.v_in_ln)
@@ -139,20 +154,20 @@ class Engine:
         qr = mm(q, lw.q_w).view(1, t, 24, 128)
         rr = mm(q, lw.rel_lin_w).view(1, t, 24, 16)
         if self.native or self.segmented:
-            qr = scaled(
-                qr[0],
-                lw.q_norm_scale,
-                22.627416997969522,
-                pos,
-                lw.is_sliding or self.cache.cap <= 8192,
-            )[None]
-            rr = scaled(
-                rr[0],
-                lw.rel_norm_scale,
-                8.0,
-                pos,
-                lw.is_sliding or self.cache.cap <= 8192,
-            )[None]
+
+            def apply(x, weight, threshold, i):
+                if ops is not None and i in ops.projs and self.cache.cap <= 8192:
+                    return ops.proj(x[0], weight, i)[None]
+                return scaled(
+                    x[0],
+                    weight,
+                    threshold,
+                    pos,
+                    lw.is_sliding or self.cache.cap <= 8192,
+                )[None]
+
+            qr = apply(qr, lw.q_norm_scale, 22.627416997969522, 0)
+            rr = apply(rr, lw.rel_norm_scale, 8.0, 1)
         else:
             _q_norm_clip_log_kernel[(1, t, 24)](
                 qr,
@@ -184,10 +199,16 @@ class Engine:
         kc = kv_conv(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
         vc = kv_conv(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
         self.mark("normalize")
-        key = kc.view(t, 8, 128).float()
-        scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
-        key = (key * scale.clamp_max(1.0)).bfloat16()
-        value = norm(vc.view(t, 8, 128), dtype=torch.bfloat16)
+        if ops is not None and 2 in ops.projs:
+            key = ops.proj(kc.view(t, 8, 128), None, 2)
+        else:
+            key = kc.view(t, 8, 128).float()
+            scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
+            key = (key * scale.clamp_max(1.0)).bfloat16()
+        if ops is not None and 3 in ops.projs:
+            value = ops.proj(vc.view(t, 8, 128), None, 3)
+        else:
+            value = norm(vc.view(t, 8, 128), dtype=torch.bfloat16)
         if self.trace:
             self.debug.update({(s, "q"): qr[0], (s, "k"): key, (s, "v"): value})
         length = self.cache.length
@@ -248,7 +269,13 @@ class Engine:
             )
         self.mark("projection")
         a = parts[0] if len(parts) == 1 else torch.cat(parts)
-        o = mm((a.float() * mm(q, lw.o_gate_w).float().sigmoid()).bfloat16(), lw.o_w)
+        gate = mm(q, lw.o_gate_w)
+        val = (
+            ops.combine(a, gate)
+            if ops is not None and ops.combine_ok
+            else (a.float() * gate.float().sigmoid()).bfloat16()
+        )
+        o = mm(val, lw.o_w)
         self.mark("sconv")
         x = convolve(o, lw.post_attn_conv_w, 2048, nv, hist, raw, spec).float()
         self.mark("residual")
@@ -258,13 +285,19 @@ class Engine:
             blocks = (*blocks, h.float())
         else:
             x = x + h.float()
-        m = mix(residual(blocks, x, lw.mlp_res_q)[0], 3, "m", lw.post_attn_ln)
+        m = mix(
+            residual(blocks, x, lw.mlp_res_q, self.fusion)[0], 3, "m", lw.post_attn_ln
+        )
         self.mark("moe")
         ids = None
         if self.trace:
             ids = torch.empty((t, 8), device=h.device, dtype=torch.int32)
             self.routes[(self.phase, s)] = ids
-        z = experts(m, lw, valid, ids, self.direct)
+        z = (
+            indexed(m, lw, valid, ids, self.direct, ops)
+            if ops is not None
+            else experts(m, lw, valid, ids, self.direct)
+        )
         self.mark("sconv")
         if self.trace:
             self.debug.update({(s, "min"): m, (s, "m"): z})
@@ -283,7 +316,7 @@ class Engine:
         # the previous core output. Coda never participates in this message.
         if prev is not None:
             self.mark("message")
-            messages = residual((prev[1][2],), prev[0], self.w.msg_res_q)
+            messages = residual((prev[1][2],), prev[0], self.w.msg_res_q, self.fusion)
         for j in range(n):
             msg = None if prev is None else messages[4 * j : 4 * j + 4]
             spec = None if branch is None else branch(j)
@@ -296,7 +329,7 @@ class Engine:
         self.mark("head")
         h, blocks = state
         y = norm(
-            residual(blocks, h, self.w.final_res_q)[0],
+            residual(blocks, h, self.w.final_res_q, self.fusion)[0],
             self.w.final_norm_w,
             torch.bfloat16,
         )
@@ -305,7 +338,7 @@ class Engine:
     def verify(self, *args):
         if self.capturing is not None:
             return self.capturing.before_attention(*args)
-        return target_attention(self.host_length, *args)
+        return self.attend(self.host_length, *args)
 
     def start(self, pf, budget):
         self.host_length = pf["length"]
@@ -337,7 +370,7 @@ class Engine:
                 self.step()
             self.start(pf, 2 * self.r)
             if self.segmented:
-                self.graph = self.capturing = Segments()
+                self.graph = self.capturing = Segments(self.attend)
                 self.graph.begin()
                 self.step()
                 self.graph.end()

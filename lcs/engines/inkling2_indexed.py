@@ -87,17 +87,20 @@ def _weighted(Z, P, Valid, Y):
     tl.store(Y + row * 2304 + i, acc)
 
 
-def indexed(x, layer, valid, trace, direct=True):
+def indexed(x, layer, valid, trace, direct=True, ops=None):
     # Preserve the expert index order used by eager index_add_.
     p = torch.cat([F.linear(row[None].float(), layer.router_w) for row in x]).sigmoid()
     ids = (p + layer.router_bias).topk(8, sorted=False).indices
-    wt = p.gather(1, ids)
-    wt = wt / (wt.sum(-1, keepdim=True) + 1e-20) * 8
-    ids, perm = ids.sort(1)
-    ids = ids.masked_fill(~valid[:, None], 128).int()
+    if ops is not None and ops.route_ok:
+        ids, wt = ops.route(p, ids, valid)
+    else:
+        wt = p.gather(1, ids)
+        wt = wt / (wt.sum(-1, keepdim=True) + 1e-20) * 8
+        ids, perm = ids.sort(1)
+        ids = ids.masked_fill(~valid[:, None], 128).int()
+        wt = wt.gather(1, perm)
     if trace is not None:
         trace.copy_(ids)
-    wt = wt.gather(1, perm)
     if getattr(layer, "packed", False):
         gu = project(x, layer.gate_up_w, ids, True, True)
         act = x.new_empty((ids.numel(), 1152))

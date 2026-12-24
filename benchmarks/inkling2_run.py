@@ -149,6 +149,21 @@ def run(a, work):
         from lcs.models.inkling2_weights import pack_experts
 
         checking = a.stage == "ar" and Path(sys.argv[0]).name == "check_inkling2.py"
+        if not a.native:
+            from lcs.engines.inkling2_fused import fusion
+
+            ops = fusion()
+            dump(
+                root / "fusion.json",
+                dict(
+                    rms=ops.rules,
+                    proj=ops.projs,
+                    gate=ops.gate_ok,
+                    route=ops.route_ok,
+                    output=ops.combine_ok,
+                ),
+            )
+            torch.cuda.empty_cache()
         last = None
         checks_report = None
         w = None

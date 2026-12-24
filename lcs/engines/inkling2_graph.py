@@ -29,7 +29,8 @@ def target_attention(length, q, rel, sink, cache, ver, local):
 
 
 class Segments:
-    def __init__(self):
+    def __init__(self, attention=target_attention):
+        self.attention = attention
         self.pool = torch.cuda.graph_pool_handle()
         self.parts = []
 
@@ -51,5 +52,5 @@ class Segments:
     def replay(self, length):
         for graph, args, out in self.parts:
             graph.replay()
-            out.copy_(target_attention(length, *args))
+            out.copy_(self.attention(length, *args))
         self.g.replay()
