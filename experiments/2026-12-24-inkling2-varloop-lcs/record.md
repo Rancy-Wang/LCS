@@ -1,0 +1,39 @@
+# Inkling2Loop 与 VarLoop 的 standalone AR 和 LCS
+
+2026-12-24，阶段二已批准并纳入五项审核修订。基线 3cc6569878b032365f3e93542e76ec3f3ef10b58，git@github.com:Rancy-Wang/LCS.git，仅 test。计划时已用 0/10，后续以文末逐轮记录为准。实验仅经 X5 到 A10 单卡，不访问 A12 或 A13。禁止改动历史引擎、原模型和系统环境。
+
+## 一、目的与现场条件
+
+检验全深度 greedy 模式下，搭便车草拟是否能同时提高 decode 和端到端吞吐。Mini 固定 R3，VarLoop R3/4/5 分别使用同深度 AR。A10 8×A100-SXM4-80GB SM80，阶段一全空闲，A11 占满。NFS /homes/ruoxi07 余约 598 GiB，根分区紧张。仓库 /homes/ruoxi07/repo/LCS。模型目录 models/Inkling-2-Mini 及 models/TML-d24-varloop-research。后者固定 bb6c158ff24e109820aeff6af9d5164f0f434398，排除 mtp.safetensors，主权重 SHA256 79e60b65c4f2a2a5acdb8e3c7b6994bf00da5477f45d18027afbfad752a64595。下载后先对比模板数值 0.2 和字符串 low 的渲染及非评测生成格式。
+环境 /homes/ruoxi07/experiments/inkling2-lcs-20261203/venv/bin/python，Python 3.11.18 Torch 2.8.0+cu128 Triton 3.4.0 Transformers 5.25.1。原始日志、临时目录及编译缓存置于 /homes/ruoxi07/experiments/lcs/2026-12-24-inkling2-varloop-lcs/。
+
+## 二、架构与算法
+
+24 套权重。6 prelude + 12 core × R + 6 coda，逻辑层 48/60/72。逐层或主机 BF16 解量化 NVFP4/MXFP8，GPU 不保留双份权重。T1 直索引专家，T<=6 小 M 分组，禁止 64 行填充。128E top8，FP32 路由，softcapped SwiGLU。SWA1024 环、Global、RelPos、sink，四路卷积保留三个原始输入。每个 core pass 从 pre-loop 重启，上一遍 block 与 hidden 生成 Q/K/V/MLP 消息。
+W=R，首 Tick 处理 V 的 prelude 和 core1，后续每 Tick 处理 V 的 core_r 和单个草稿 S 的 prelude、core1。T1 起草，稀疏策略在倒数第二 Tick 重判 pivot，末 Tick 全深度 coda 和 LM head。早读出均经过 6 层完整 coda。EarlyCodaTail KV 与卷积必须与 Target VerifyTail 物理隔离。S 无跨 pass 消息且四路卷积只用 pass1 合法历史，dec_k 仅改变草稿的 KV。Archive 仅保存 token 和祖先，按实际接受前缀和 correction 匹配整条链。仅提交前 m 个 verifier 输入的 KV 和 raw conv，末个已交付 token 为未物化 anchor。未命中恢复宽度 1，不串行补草稿。整周期静态 CUDA Graph，GPU 内更新状态。
+独立非 Math500 校准先测 P1/P2/P3/P4 对 PR 一致率、跨 pass 专家交集含 L17、T1..6 实际唯一专家数。比较 Dense、Sparse、Single、TailOnly、R4/5 的 T2 pivot 和 T2 起草，dec_k=0/1，必要时 2/12。只对正确候选按总耗时/有效输出独立冻结各 R 的 policy.json。
+
+## 三、实施顺序
+
+先核查资源和权重，读取历史版本并归档来源。候选合并相关模块，在本地 CPU 通过后检查 diff、提交、push origin test，经 A10 pull --ff-only 对齐 SHA。依次做 HF 参考、AR 性能、严格 LCS、机理和校准、正式评测、独立 profiling 和汇总。修改并重新验证计一轮，预算 10。失败保留证据，不放宽门槛。
+
+## 四、修改范围
+
+lcs/models/inkling2*.py、lcs/engines/inkling2*.py 覆盖权重、prefill、AR、attention、MoE、SConv、残差、缓存、调度与图。tests/test_inkling2*.py，benchmarks/{check_inkling2,bench_inkling2_ops,bench_inkling2_math500,profile_inkling2}.py 与公共监控。README.md、本目录清单、摘要及 CSV。保持 Ouro 路径独立，不引入 DFlash、MTP 或训练。
+
+## 五、成功标准
+
+Gate0 结构、1000 组随机状态机、卷积和回滚、已有 CPU 测试。Gate1 独立 HF eager 比对四配置，文本权重完整、解量化抽样逐位相同，无非有限值，全词表 mean MAE<=0.10，max step MAE<=0.25，max abs<=1.0，greedy 100%，同路径 eager/graph 逐位相同。Gate2 同卡重测旧 Mini 引擎，优化 AR 延迟不超过同机旧值 105%，对照历史 21.335ms 与 A100 HBM 下界。峰值 <=70GiB。
+Gate3 全部四配置 DET1 配对 logits、token、EOS、KV、卷积逐位相同，含强制拒绝、早拒、Archive、SWA 环绕、毒丸、图重放。DET0 正式样本 token 与停止位置全部一致。Gate4 仅在配对无损时计算加速，decode 和 E2E 均 >1 才称双加速，>=1.05 且配对统计支持才称稳定正收益。负结果照报。
+
+## 六、风险与验证命令
+
+风险包括 BF16 归约、Top8 边界、SWA 提前覆盖、消息泄漏、错误分支和额外 coda 代价。每个远端 GPU 进程前检查 GPU UUID/显存/负载、内存、swap、端口、其他进程，运行时监控并仅停止自己的子进程。原始输出不入 Git。
+本地 python -B -m pytest -q tests 和 git diff --check。远端依次 check_inkling2.py ar，bench_inkling2_ops.py ar，check_inkling2.py lcs，bench_inkling2_ops.py calibrate，bench_inkling2_math500.py，profile_inkling2.py。HF 配对覆盖短输入、128、1023/4/5、1200、2048，32 token。记录完整 prompt IDs、停止条件及首个分歧。
+Math500 test.jsonl SHA256 35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4ccc5a06132。每 level 按 unique_id 的 SHA256 取最小四项，零基 24,35,86,95,128,148,155,180,217,232,243,262,376,416,420,430,450,454,461,487。仅 VarLoop R3/4/5，单卡 B1，官方模板 low/0.2、原题、greedy、max_new_tokens=1024，EOS 200006，异常 pad 199999 独立标记，200010 不中止。预热 8 步，DET1 分层 86,35,128,155,24，DET0 全 20 题 ABBA 两轮。prefill 至首 token，decode 为 N-1，E2E 为 N 含主机开销与同步，排除加载编译捕获。总 token/总耗时、配对比、bootstrap、实际 emit/cycle、逐位条件接受率、覆盖、pivot/archive 和截断。另测阶段与算子分项，防止重复相加。
+
+### 候选 1/10，修改前
+
+A10 经 X5，07:01 UTC GPU0 UUID GPU-28724466-676c-013c-747a-ae88ed3f11ec 空闲，其余繁忙。NFS 可写，597 GiB 可用，无 quota CLI，ulimit -f unlimited。模板实测 low 与数值 0.2 完全相同，见 template.log。候选一实现模型加载、动态层数、共享算子、AR、基础状态机与 Gate0/1/2 脚本。以独立 HF eager 参考和同卡旧 AR 核验数值与延迟。目标是验证后续 LCS 所依赖的完整 AR；不因数值误差修改验证标准。
+
+Gate0 本地隔离 Python 第一次缺 safetensors（收集退出 2），使用 uv 离线增加该依赖，候选未改。ruff check、git diff --check、python -B -m pytest -q tests 退出 0，13 passed。固定 revision 下载结束且主文件 SHA256 核对成功，没有 MTP。

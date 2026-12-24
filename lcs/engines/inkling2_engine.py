@@ -1,0 +1,274 @@
+"""Inkling 2 B=1 runtime. A block is a tensor of independent causal input rows."""
+
+import torch
+import torch.nn.functional as F
+
+from lcs.models.inkling2 import EOS, PAD
+
+from .inkling2_attention import attention
+from .inkling2_cache import Cache, Tail
+from .inkling2_moe import moe
+from .inkling2_norm import (
+    _q_norm_clip_log_kernel,
+    _rel_norm_clip_log_kernel,
+    rms_norm_out,
+)
+from .inkling2_prefill import prefill
+from .inkling2_sconv import conv
+
+
+def mm(x, w):
+    # torch chooses entirely different GEMV algorithms for one row. Pin M
+    # for the dense projections, including rank-64 gates and the untied head.
+    t = x.shape[0]
+    return F.linear(F.pad(x, (0, 0, 0, 8 - t)), w)[:t]
+
+
+def norm(x, w=None, dtype=torch.float32):
+    result = torch.empty(x.shape, dtype=dtype, device=x.device)
+    rms_norm_out(x.contiguous(), w, result)
+    return result
+
+
+def residual(blocks, h, query):
+    states = norm(torch.stack((*blocks, h.float()), dim=1))
+    q = query.reshape(-1, 2304)
+    # Batch rows are independent, and at most five block values enter the sum.
+    scores = states @ q.T * (2304**-0.5)
+    return (scores.transpose(1, 2).softmax(-1) @ states).unbind(1)
+
+
+def gate(h, m, lw, name):
+    if m is None:
+        return h
+    # Only verifier rows are ever passed into either message projection.
+    nv = len(m)
+    x = h[:nv]
+    z = mm(
+        torch.cat([norm(x), norm(m)], 1).bfloat16(), getattr(lw, name + "_mg_down")
+    ).float()
+    f = mm(z, getattr(lw, name + "_mg_fg")).tanh()
+    g = mm(z, getattr(lw, name + "_mg_mg")).tanh()
+    y = (1.0 - f) * x + g * m
+    return torch.cat((y, h[nv:])) if len(h) > nv else y
+
+
+class Engine:
+    def __init__(self, w, cap=4096, det=True, direct=True, trace=False, profile=None):
+        self.w = w
+        self.layout = w.layout
+        self.device = w.device
+        self.r = self.layout.passes
+        self.det = det
+        self.direct = direct
+        self.profile = profile
+        self.cache = Cache(w, cap)
+        self.tail = Tail(len(self.layout.physical), 1, self.device)
+        self.tokens = torch.zeros(1, dtype=torch.long, device=w.device)
+        self.valid = torch.ones(1, dtype=torch.bool, device=w.device)
+        self.one = torch.ones_like(self.tokens)
+        self.graph = None
+        self.trace = trace
+        self.routes = {}
+        self.layers = {}
+        self.phase = "ar"
+
+    def mark(self, label):
+        if self.profile is not None:
+            self.profile(self.phase, label)
+
+    def layer(self, s, h, blocks, msg, pos, nv, valid, tail, branch=None):
+        # branch = (base, private KV history, pass-one conv state,
+        #           prefix KV, verifier tail KV, next private index).
+        lw = self.w.layers[self.layout.physical[s]]
+        self.mark("residual")
+        raw = tail.raw[s]
+        hist = self.cache.conv[s]
+        spec = None if branch is None else branch[2]
+        if self.trace:
+            self.layers[(self.phase, s)] = h.clone()
+
+        def mix(x, i, name, weight):
+            y = gate(x, None if msg is None else msg[i], lw, name)
+            return norm(y, weight, torch.bfloat16)
+
+        if lw.is_sliding:
+            af = h.float() if not blocks else residual(blocks, h, lw.attn_res_q)[0]
+            q = mix(af, 0, "q", lw.in_ln_single)
+            k = q if msg is None else mix(af, 1, "k", lw.in_ln_single)
+            v = q if msg is None else mix(af, 2, "v", lw.in_ln_single)
+        else:
+            af, kf, vf = residual(blocks, h, lw.attn_res_q)
+            q = mix(af, 0, "q", lw.q_in_ln)
+            k = mix(kf, 1, "k", lw.k_in_ln)
+            v = mix(vf, 2, "v", lw.v_in_ln)
+        self.mark("attention")
+        t = len(h)
+        qr = mm(q, lw.q_w).view(1, t, 24, 128)
+        rr = mm(q, lw.rel_lin_w).view(1, t, 24, 16)
+        _q_norm_clip_log_kernel[(1, t, 24)](
+            qr,
+            lw.q_norm_scale,
+            pos,
+            qr,
+            *qr.stride()[:3],
+            *qr.stride()[:3],
+            t,
+            22.627416997969522,
+            not lw.is_sliding,
+            128,
+        )
+        _rel_norm_clip_log_kernel[(1, t, 24)](
+            rr, lw.rel_norm_scale, pos, rr, t, 8.0, not lw.is_sliding, 16
+        )
+        rel = (rr.reshape(-1, 16) @ lw.rel_proj).view(t, 24, 1024)
+        sink = mm(q, lw.sink_w)
+        kl = mm(k, lw.k_w)
+        vl = mm(v, lw.v_w)
+        self.mark("sconv")
+        dwk = None if lw.is_sliding else mm(k, lw.k_conv_wp)
+        dwv = None if lw.is_sliding else mm(v, lw.v_conv_wp)
+        kc = conv(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
+        vc = conv(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
+        self.mark("attention")
+        key = kc.view(t, 8, 128).float()
+        scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
+        key = (key * scale.clamp_max(1.0)).bfloat16()
+        value = norm(vc.view(t, 8, 128), dtype=torch.bfloat16)
+        length = self.cache.length
+        parts = []
+        if nv:
+            tail.kv[s, 0, :nv].copy_(key[:nv])
+            tail.kv[s, 1, :nv].copy_(value[:nv])
+            parts.append(
+                attention(
+                    qr[0, :nv],
+                    rel[:nv],
+                    sink[:nv],
+                    self.cache.kv[s],
+                    tail.kv[s],
+                    pos[:nv],
+                    length,
+                    lw.is_sliding,
+                )
+            )
+        if branch is not None:
+            base, dk, _, prefix, vt, index = branch
+            dk[0].index_copy_(0, index, key[nv:])
+            dk[1].index_copy_(0, index, value[nv:])
+            parts.append(
+                attention(
+                    qr[0, nv:],
+                    rel[nv:],
+                    sink[nv:],
+                    prefix,
+                    vt,
+                    pos[nv:],
+                    length,
+                    lw.is_sliding,
+                    (base, dk),
+                )
+            )
+        a = parts[0] if len(parts) == 1 else torch.cat(parts)
+        o = mm((a.float() * mm(q, lw.o_gate_w).float().sigmoid()).bfloat16(), lw.o_w)
+        self.mark("sconv")
+        x = conv(o, lw.post_attn_conv_w, 2048, nv, hist, raw, spec).float()
+        self.mark("residual")
+        if lw.is_boundary:
+            blocks = (*blocks, h.float())
+        else:
+            x = x + h.float()
+        m = mix(residual(blocks, x, lw.mlp_res_q)[0], 3, "m", lw.post_attn_ln)
+        self.mark("moe")
+        ids = None
+        if self.trace:
+            ids = torch.empty((t, 8), device=h.device, dtype=torch.int32)
+            self.routes[(self.phase, s)] = ids
+        z = moe(m, lw, valid, ids, self.direct)
+        self.mark("sconv")
+        z = conv(z, lw.post_mlp_conv_w, 4352, nv, hist, raw, spec)
+        return (x + z.float()).bfloat16(), blocks
+
+    def stages(
+        self, phase, start, n, state, pos, nv, valid, tail, prev=None, branch=None
+    ):
+        self.phase = phase
+        h, blocks = state
+        # Previous pass supplies exactly the block appended at L12 and
+        # the previous core output. Coda never participates in this message.
+        if prev is not None:
+            self.mark("message")
+            messages = residual((prev[1][2],), prev[0], self.w.msg_res_q)
+        for j in range(n):
+            msg = None if prev is None else messages[4 * j : 4 * j + 4]
+            spec = None if branch is None else branch(j)
+            h, blocks = self.layer(
+                start + j, h, blocks, msg, pos, nv, valid, tail, spec
+            )
+        return h, blocks
+
+    def head(self, state):
+        self.mark("head")
+        h, blocks = state
+        y = norm(
+            residual(blocks, h, self.w.final_res_q)[0],
+            self.w.final_norm_w,
+            torch.bfloat16,
+        )
+        return 30 * torch.tanh(mm(y, self.w.lm_head_w).float() / 30.0)
+
+    def start(self, pf, budget):
+        assert pf["length"] + budget + 2 * self.r <= self.cache.cap
+        self.cache.start(pf)
+        self.tokens[0].copy_(pf["logits"].argmax(-1)[0])
+
+    def step(self):
+        pos = self.cache.length
+        args = (pos, 1, self.valid, self.tail)
+        h = F.embedding(self.tokens, self.w.embed_w)
+        pre = self.stages("prelude", 0, 6, (h, ()), *args)
+        prev = None
+        for r in range(1, self.r + 1):
+            prev = self.stages(f"core{r}", self.layout.core(r), 12, pre, *args, prev)
+        out = self.stages("target", 18, 6, prev, *args)
+        self.logits = self.head(out)
+        self.mark("commit")
+        self.cache.publish(self.tail, self.one)
+        self.tokens.copy_(self.logits.argmax(-1))
+        self.output = self.tokens
+
+    def capture(self, pf):
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            for _ in range(2):
+                self.start(pf, 1)
+                self.step()
+            self.start(pf, 1)
+            self.graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(self.graph, stream=stream):
+                self.step()
+        torch.cuda.current_stream().wait_stream(stream)
+        self.start(pf, 1)
+
+    def replay(self):
+        self.graph.replay()
+
+    def generate(self, ids, budget, stats=None):
+        import time
+
+        torch.cuda.synchronize()
+        start = time.perf_counter()
+        pf = prefill(self.w, ids)
+        self.start(pf, budget)
+        result = [int(self.tokens[0])]
+        torch.cuda.synchronize()
+        first = time.perf_counter()
+        while len(result) < budget and result[-1] not in (EOS, PAD):
+            self.replay()
+            result.extend(self.read(stats))
+        torch.cuda.synchronize()
+        return result, first - start, time.perf_counter() - first
+
+    def read(self, stats=None):
+        return [int(self.output[0])]

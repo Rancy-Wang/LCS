@@ -1,0 +1,12 @@
+{
+ "base": "3cc6569878b032365f3e93542e76ec3f3ef10b58",
+ "sources": {
+  "/homes/ruoxi07/experiments/inkling2-aime25-depth-20261204/scripts/inkling2_depth_engine.py": "8137317b302b564be58f8fb347f30c96678c285615d6e6cf56d6b223723b15d7",
+  "/homes/ruoxi07/experiments/inkling2-lcs-20261203/scripts/inkling2_standalone_engine.py": "c22567b8765d6e91802471db54e118ca49d816a07f3af2f491d338f6742557c6",
+  "/homes/ruoxi07/experiments/inkling2-lcs-20261203/scripts/inkling2_methods_lcs.py": "dd509aab00d626e006f7b787ad3d154b279ed4a6b5a16809c6d5e6c08264b4f8"
+ },
+ "adapted": "Project depth engine weights, prefill, residual, norm and grouped MoE helpers. New decoder, runtime and validation.",
+ "varloop_revision":"bb6c158ff24e109820aeff6af9d5164f0f434398",
+ "varloop_sha256":"79e60b65c4f2a2a5acdb8e3c7b6994bf00da5477f45d18027afbfad752a64595",
+ "mini_revision":"fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+}
