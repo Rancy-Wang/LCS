@@ -8,6 +8,8 @@ import triton
 import triton.language as tl
 from triton.language.extra.cuda import libdevice
 
+from lcs.models.inkling2_weights import expert_matrix
+
 
 @triton.jit
 def _moe_gemm_kernel(
@@ -251,13 +253,23 @@ def ordered(x, lw):
     sizes = hist.tolist()
     active = [i for i, c in enumerate(sizes) if c]
     pieces = x.index_select(0, tok).split([sizes[i] for i in active])
-    gu = torch.cat([F.linear(part, lw.gate_up_w[i]) for i, part in zip(active, pieces)])
+    gu = torch.cat(
+        [
+            F.linear(part, expert_matrix(lw, lw.gate_up_w, i))
+            for i, part in zip(active, pieces)
+        ]
+    )
     g, u = gu.float().chunk(2, dim=-1)
     act = (
         torch.tanh(g / 4.0) * 4.0 * g.sigmoid() * (torch.tanh(u / 25.0) * 25.0)
     ).bfloat16()
     pieces = act.split([sizes[i] for i in active])
-    down = torch.cat([F.linear(part, lw.down_w[i]) for i, part in zip(active, pieces)])
+    down = torch.cat(
+        [
+            F.linear(part, expert_matrix(lw, lw.down_w, i))
+            for i, part in zip(active, pieces)
+        ]
+    )
     output = torch.empty_like(down)
     output.index_copy_(0, tok * 8 + order // len(x), down)
     perm = ids.argsort(1)

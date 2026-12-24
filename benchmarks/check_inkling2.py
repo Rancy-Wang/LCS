@@ -8,7 +8,7 @@ from inkling2_run import LENGTHS, dump, parser, probe, run
 def reference(hf, layout, tok, dest, a):
     import torch
 
-    assert hf.config._attn_implementation == "eager"
+    assert hf is None or hf.config._attn_implementation == "eager"
     for length in LENGTHS:
         ids = probe(tok, length)
         target = dest / f"hf-{length}.pt"
@@ -26,6 +26,7 @@ def reference(hf, layout, tok, dest, a):
                 target.symlink_to(path.resolve())
                 print("Reusing", path)
                 continue
+        assert hf is not None
         logits = []
         cache = None
         x = torch.tensor([ids], device="cuda")

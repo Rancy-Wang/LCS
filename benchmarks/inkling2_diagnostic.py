@@ -56,7 +56,7 @@ def diagnose(w, tok, dest, native=False):
     from lcs.engines.inkling2_engine import Engine, prefill
     from lcs.engines.inkling2_engine import dense as mm
     from lcs.engines.inkling2_indexed import indexed
-    from lcs.engines.inkling2_moe import experts, moe, ordered
+    from lcs.engines.inkling2_moe import ordered
 
     rows = {}
     t = {}
@@ -81,16 +81,7 @@ def diagnose(w, tok, dest, native=False):
                 x = ref[s, "min"]
                 y = ref[s, "m"]
                 dif["indexed"] = (indexed(x, layer, e.valid, None) != y).sum()
-                dif["moe"] = (moe(x, layer, e.valid) != y).sum()
                 dif["ordered"] = (ordered(x, layer) != y).sum()
-                p = linear(x.float(), layer.router_w).sigmoid()
-                idx = (p + layer.router_bias).topk(8, sorted=False).indices
-                weights = p.gather(1, idx)
-                weights = weights / (weights.sum(-1, keepdim=True) + 1e-20) * 8
-                idx, perm = idx.sort(1)
-                dif["expert"] = (
-                    experts(x, layer, idx.int(), weights.gather(1, perm), True) != y
-                ).sum()
                 for key, mat in [
                     ("qmm", layer.q_w),
                     ("kmm", layer.k_w),

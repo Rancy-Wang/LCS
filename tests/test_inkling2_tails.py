@@ -57,3 +57,23 @@ def test_stop_clips_published_count():
             )
             assert int(n) == min(2, budget)
             assert int(root) == p[int(n) - 1]
+
+
+def test_prepack():
+    from types import SimpleNamespace
+
+    from lcs.models.inkling2_weights import expert_matrix, pack_experts
+
+    torch.manual_seed(5)
+    a, b = [torch.randn((3, 128, k)).bfloat16() for k in (128, 64)]
+    layer = SimpleNamespace(gate_up_w=a, down_w=b)
+    w = SimpleNamespace(device=a.device, layers=[layer])
+    pack_experts(w)
+    pack_experts(w)
+    for original, packed in [(a, layer.gate_up_w), (b, layer.down_w)]:
+        assert all(
+            torch.equal(original[j], expert_matrix(layer, packed, j)) for j in range(3)
+        )
+        assert torch.equal(
+            original[1, 69, 23], packed[1].view(2, -1, 64, 16)[1, 1, 5, 7]
+        )

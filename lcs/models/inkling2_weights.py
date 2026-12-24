@@ -400,3 +400,34 @@ def audit(path, hf):
                         )
                     )
     return rows
+
+
+def pack_experts(w):
+    """In-place layout conversion, after legacy checks and releasing the HF wrapper."""
+    # Every possible BF16 input has an exact FP32 activation lookup.
+    x = (
+        torch.arange(65536, device=w.device, dtype=torch.int32)
+        .short()
+        .view(torch.bfloat16)
+        .float()
+    )
+    table = (torch.tanh(x / 4.0) * 4.0 * x.sigmoid(), torch.tanh(x / 25.0) * 25.0)
+    for layer in w.layers:
+        if getattr(layer, "packed", False):
+            continue
+        for key in ("gate_up_w", "down_w"):
+            a = getattr(layer, key)
+            e, n, k = a.shape
+            packed = a.view(e, n // 64, 64, k // 16, 16).transpose(2, 3).contiguous()
+            setattr(layer, key, packed.view_as(a))
+            del a, packed
+        layer.packed = True
+        layer.table = table
+
+
+def expert_matrix(layer, mat, i):
+    a = mat[i]
+    if not getattr(layer, "packed", False):
+        return a
+    n, k = a.shape
+    return a.view(n // 64, k // 16, 64, 16).transpose(1, 2).reshape(n, k)

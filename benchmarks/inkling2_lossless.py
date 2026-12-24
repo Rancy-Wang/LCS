@@ -54,7 +54,6 @@ def check_lcs(a, w, tok, dest):
                 lv.width.fill_(width)
                 # Archive a true proposal before a deliberately wrong pivot.
                 if n == 1 and width > 1:
-                    lv.width.fill_(1)
                     lv.forced[0] = seq[i + 1]
                     lv.forced[R - 2] = (seq[i + 1] + 1) % 199999
                 else:

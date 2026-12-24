@@ -11,9 +11,9 @@ def gate2(a, w, tok, dest):
     import torch
 
     from lcs.engines.inkling2_engine import Engine, prefill
+    from lcs.models.inkling2_weights import pack_experts
 
     ids = probe(tok, 2048)
-    pf = prefill(w, ids)
     output = dict(R=w.layout.passes, ids=ids)
     # Nominal datasheet bandwidth, decimal bytes/s. Excludes all activations.
     visits = len(w.layout.physical)
@@ -51,8 +51,10 @@ def gate2(a, w, tok, dest):
             for _ in range(3)
         ]
         print("Legacy", output["legacy_ms"])
+    pack_experts(w)
+    pf = prefill(w, ids)
     for direct in (True,):
-        eng = Engine(w, direct=direct)
+        eng = Engine(w, direct=direct, det=False)
         eng.capture(pf)
         times = []
         for trial in range(3):
@@ -81,7 +83,96 @@ def gate2(a, w, tok, dest):
         assert best <= 1.05 * statistics.median(output["legacy_ms"]), output
 
 
+def tune(a, w, tok, dest):
+    """Compare independent implementations on a non-evaluation prompt before gating."""
+    import gc
+    from collections import defaultdict
+
+    import torch
+
+    from lcs.engines.inkling2_engine import Engine, prefill
+    from lcs.models.inkling2_weights import pack_experts
+
+    ids = probe(tok, 2048)
+    results = {}
+    for packed in (False, True):
+        if packed:
+            pack_experts(w)
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        pf = prefill(w, ids)
+        torch.cuda.synchronize()
+        pftime = time.perf_counter() - t0
+        print("Tune prefill", packed, pftime)
+        e = Engine(w, det=False)
+        e.capture(pf)
+        e.start(pf, 128)
+        for _ in range(8):
+            e.replay()
+        e.start(pf, 128)
+        torch.cuda.synchronize()
+        t = time.perf_counter()
+        seq = []
+        for _ in range(64):
+            e.replay()
+            seq.append(e.read()[0])
+        elapsed = (time.perf_counter() - t) * 1000 / 64
+        del e
+        gc.collect()
+        torch.cuda.empty_cache()
+        print("Uninstrumented", packed, elapsed)
+        events = []
+
+        def tap(phase, label):
+            if torch.cuda.is_current_stream_capturing():
+                ev = torch.cuda.Event(enable_timing=True, external=True)
+                events.append((label, ev))
+                ev.record()
+
+        e = Engine(w, det=False, profile=tap)
+        e.capture(pf)
+        e.start(pf, 128)
+        assert len(events) > 100
+        sums = defaultdict(list)
+        for i in range(12):
+            end = torch.cuda.Event(enable_timing=True)
+            e.replay()
+            end.record()
+            end.synchronize()
+            values = defaultdict(float)
+            for (key, u), (_, v) in zip(events, events[1:] + [("", end)]):
+                values[key] += u.elapsed_time(v)
+            if i >= 4:
+                for key, val in values.items():
+                    sums[key].append(val)
+        data = dict(
+            ms=elapsed,
+            tokens=seq,
+            prefill=pftime,
+            ops={k: statistics.mean(v) for k, v in sums.items()},
+        )
+        print("Operator ms", packed, data["ops"])
+        results["packed" if packed else "reference"] = data
+        dump(dest / "tune.json", results)
+        del e, pf
+        gc.collect()
+        torch.cuda.empty_cache()
+    print(
+        "Token diff",
+        sum(
+            x != y
+            for x, y in zip(results["reference"]["tokens"], results["packed"]["tokens"])
+        ),
+    )
+
+
 if __name__ == "__main__":
     a = parser().parse_args()
-    assert a.stage == "ar"
-    run(a, gate2)
+    from inkling2_calibration import calibrate
+
+    assert not a.native
+    if a.stage == "tune":
+        assert a.cases == "mini3"
+    if a.stage == "calibrate":
+        assert a.cases == "var3,var4,var5"
+    run(a, {"ar": gate2, "tune": tune, "calibrate": calibrate}[a.stage])

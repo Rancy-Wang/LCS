@@ -61,6 +61,32 @@ def project(x, w, ids, first, packed=False):
     return out
 
 
+@triton.jit
+def _swiglu(GU, G, U, Out):
+    j = tl.program_id(0)
+    i = tl.program_id(1) * 256 + tl.arange(0, 256)
+    mask = i < 1152
+    g = tl.load(GU + j * 2304 + i, mask, 0.0).to(tl.uint16, bitcast=True).to(tl.int32)
+    u = (
+        tl.load(GU + j * 2304 + 1152 + i, mask, 0.0)
+        .to(tl.uint16, bitcast=True)
+        .to(tl.int32)
+    )
+    tl.store(Out + j * 1152 + i, tl.load(G + g) * tl.load(U + u), mask)
+
+
+@triton.jit
+def _weighted(Z, P, Valid, Y):
+    row = tl.program_id(0)
+    i = tl.program_id(1) * 256 + tl.arange(0, 256)
+    acc = tl.zeros((256,), dtype=tl.float32)
+    if tl.load(Valid + row):
+        for k in tl.static_range(8):
+            val = tl.load(Z + (row * 8 + k) * 2304 + i).to(tl.float32)
+            acc += val * tl.load(P + row * 8 + k)
+    tl.store(Y + row * 2304 + i, acc)
+
+
 def indexed(x, layer, valid, trace, direct=True):
     # Preserve the expert index order used by eager index_add_.
     p = torch.cat([F.linear(row[None].float(), layer.router_w) for row in x]).sigmoid()
@@ -72,6 +98,14 @@ def indexed(x, layer, valid, trace, direct=True):
     if trace is not None:
         trace.copy_(ids)
     wt = wt.gather(1, perm)
+    if getattr(layer, "packed", False):
+        gu = project(x, layer.gate_up_w, ids, True, True)
+        act = x.new_empty((ids.numel(), 1152))
+        _swiglu[(ids.numel(), 5)](gu, *layer.table, act)
+        z = project(act, layer.down_w, ids, False, True)
+        out = torch.empty_like(x)
+        _weighted[(len(x), 9)](z, wt, valid, out, enable_fp_fusion=False)
+        return out
     gu = project(x, layer.gate_up_w, ids, True)
     g, u = gu.float().chunk(2, dim=-1)
     act = (

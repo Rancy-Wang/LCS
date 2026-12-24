@@ -221,6 +221,7 @@ class LCS(Engine):
             root = pred.gather(0, b - 1)
             if self.intervene:
                 val = self.forced[r - 1 : r]
+                b = torch.where(val >= 0, self.one, b)
                 root = torch.where(val >= 0, val, root)
             fresh = history(b, self.early)
             if draft:
@@ -259,6 +260,12 @@ class LCS(Engine):
         n, width, edge, owner, pivot, next_w, *pred = self.output.tolist()
         if self.segmented:
             self.host_length += n - 1
+        if self.det:
+            assert 1 <= n <= width <= self.r
+            assert pred[:n] == self.logits[:n].argmax(-1).tolist()
+            assert torch.isfinite(self.logits[:n]).all()
+            assert int(self.tokens[0]) == pred[n - 1]
+            assert not self.segmented or int(self.cache.length) == self.host_length
         if stats is not None:
             stats.append(
                 dict(

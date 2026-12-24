@@ -44,6 +44,14 @@ def norm(x, w=None, dtype=torch.float32):
 
 
 def residual(blocks, h, query):
+    if len(h) > 1:
+        # cuBLAS changes FP32 reductions across batch sizes. Do not let
+        # the companion row change the order used for a verifier row.
+        independent = [
+            residual(tuple(b[i : i + 1] for b in blocks), h[i : i + 1], query)
+            for i in range(len(h))
+        ]
+        return tuple(torch.cat(rows) for rows in zip(*independent))
     if query.ndim == 3:
         return tuple(z for q in query for z in block_mix(blocks, h, q))
     return block_mix(blocks, h, query)
@@ -63,6 +71,9 @@ class Engine:
     ):
         self.w = w
         self.layout = w.layout
+        self.fast = getattr(w.layers[0], "packed", False)
+        if self.fast:
+            assert not native and segmented
         self.device = w.device
         self.r = self.layout.passes
         self.det = det
@@ -98,6 +109,8 @@ class Engine:
         convolve = (
             native_conv if self.native else (verifier_conv if self.segmented else conv)
         )
+        if self.fast:
+            convolve = conv
         experts = native_moe if self.native else (indexed if self.segmented else moe)
         raw = tail.raw[s]
         hist = self.cache.conv[s]
@@ -121,15 +134,25 @@ class Engine:
             v = mix(vf, 2, "v", lw.v_in_ln)
         if self.trace:
             self.debug[s, "qin"] = q
-        self.mark("attention")
+        self.mark("qkv")
         t = len(h)
         qr = mm(q, lw.q_w).view(1, t, 24, 128)
         rr = mm(q, lw.rel_lin_w).view(1, t, 24, 16)
         if self.native or self.segmented:
-            qr = scaled(qr[0], lw.q_norm_scale, 22.627416997969522, pos, lw.is_sliding)[
-                None
-            ]
-            rr = scaled(rr[0], lw.rel_norm_scale, 8.0, pos, lw.is_sliding)[None]
+            qr = scaled(
+                qr[0],
+                lw.q_norm_scale,
+                22.627416997969522,
+                pos,
+                lw.is_sliding or self.cache.cap <= 8192,
+            )[None]
+            rr = scaled(
+                rr[0],
+                lw.rel_norm_scale,
+                8.0,
+                pos,
+                lw.is_sliding or self.cache.cap <= 8192,
+            )[None]
         else:
             _q_norm_clip_log_kernel[(1, t, 24)](
                 qr,
@@ -157,9 +180,10 @@ class Engine:
         self.mark("sconv")
         dwk = None if lw.is_sliding else mm(k, lw.k_conv_wp)
         dwv = None if lw.is_sliding else mm(v, lw.v_conv_wp)
-        kc = convolve(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
-        vc = convolve(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
-        self.mark("attention")
+        kv_conv = verifier_conv if self.fast and not lw.is_sliding else convolve
+        kc = kv_conv(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
+        vc = kv_conv(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
+        self.mark("normalize")
         key = kc.view(t, 8, 128).float()
         scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
         key = (key * scale.clamp_max(1.0)).bfloat16()
@@ -167,6 +191,7 @@ class Engine:
         if self.trace:
             self.debug.update({(s, "q"): qr[0], (s, "k"): key, (s, "v"): value})
         length = self.cache.length
+        self.mark("attention")
         parts = []
         if nv:
             tail.kv[s, 0, :nv].copy_(key[:nv])
@@ -221,6 +246,7 @@ class Engine:
                     (base, dk),
                 )
             )
+        self.mark("projection")
         a = parts[0] if len(parts) == 1 else torch.cat(parts)
         o = mm((a.float() * mm(q, lw.o_gate_w).float().sigmoid()).bfloat16(), lw.o_w)
         self.mark("sconv")
@@ -351,4 +377,8 @@ class Engine:
         return result, first - start, time.perf_counter() - first
 
     def read(self, stats=None):
+        if self.det:
+            assert torch.equal(self.logits.argmax(-1), self.tokens)
+            assert torch.isfinite(self.logits).all()
+            assert not self.segmented or int(self.cache.length) == self.host_length
         return [int(self.output[0])]

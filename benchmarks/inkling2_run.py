@@ -145,6 +145,13 @@ def run(a, work):
 
             inspect_gemv(root)
             return
+        from lcs.models.inkling2 import Layout
+        from lcs.models.inkling2_weights import pack_experts
+
+        checking = a.stage == "ar" and Path(sys.argv[0]).name == "check_inkling2.py"
+        last = None
+        checks_report = None
+        w = None
         for case in a.cases.split(","):
             path, r = CASES[case]
             print("START", case, time.ctime(), flush=True)
@@ -158,20 +165,46 @@ def run(a, work):
             )
             assert (tok.eos_token_id, tok.pad_token_id) == (200006, 199999)
             torch.cuda.reset_peak_memory_stats()
-            hf, layout = load_hf(path, r)
-            print("CPU converted", time.ctime())
-            if a.stage == "ar" and Path(sys.argv[0]).name == "check_inkling2.py":
-                from lcs.models.inkling2_weights import audit
+            layout = Layout.read(path, r)
+            fresh = (
+                last != path
+                or a.diagnostic
+                or (
+                    checking
+                    and (
+                        not a.reuse
+                        or not all(
+                            (a.reuse / case / f"hf-{length}.pt").is_file()
+                            for length in LENGTHS
+                        )
+                    )
+                )
+            )
+            if fresh:
+                w = None
+                gc.collect()
+                torch.cuda.empty_cache()
+                hf, layout = load_hf(path, r)
+                print("CPU converted", time.ctime())
+                if a.stage == "ar" and Path(sys.argv[0]).name == "check_inkling2.py":
+                    from lcs.models.inkling2_weights import audit
 
-                checks = audit(path, hf)
-                counters = {
-                    k: sum(row[k] for row in checks)
-                    for k in ["n", "bad", "raw_fp32_bad"]
-                }
-                print("Quantization audit", counters)
-                dump(dest / "dequant.json", dict(**counters, rows=checks))
-            hf.to("cuda:0")
-            assert hf.config.loop_num_passes == r
+                    checks = audit(path, hf)
+                    counters = {
+                        k: sum(row[k] for row in checks)
+                        for k in ["n", "bad", "raw_fp32_bad"]
+                    }
+                    print("Quantization audit", counters)
+                    checks_report = dict(**counters, rows=checks)
+                    dump(dest / "dequant.json", checks_report)
+                hf.to("cuda:0")
+                assert hf.config.loop_num_passes == r
+            else:
+                print("Reusing identical checkpoint tensors for depth", r)
+                w.layout = layout
+                hf = None
+                if checking:
+                    dump(dest / "dequant.json", checks_report)
             info = dict(
                 case=case,
                 model=str(path),
@@ -191,13 +224,16 @@ def run(a, work):
                     from inkling2_diagnostic import collect
 
                     collect(hf, layout, tok, dest)
-            w = extract(hf, layout)
-            del hf
-            gc.collect()
-            torch.cuda.empty_cache()
+            if fresh:
+                w = extract(hf, layout)
+                del hf
+                gc.collect()
+                torch.cuda.empty_cache()
+                if not a.native and (checking or a.stage not in ("ar", "tune")):
+                    pack_experts(w)
+                last = path
             print("Model ready", time.ctime(), torch.cuda.memory_allocated() / 2**30)
             work(a, w, tok, dest)
-            del w
             gc.collect()
             torch.cuda.empty_cache()
             p = dict(
