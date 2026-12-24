@@ -8,16 +8,17 @@ from lcs.models.inkling2 import EOS, PAD
 from .inkling2_attention import attention
 from .inkling2_cache import Cache, Tail
 from .inkling2_moe import moe
+from .inkling2_native import gemv, native_attention, native_conv, native_moe
 from .inkling2_norm import (
     _q_norm_clip_log_kernel,
     _rel_norm_clip_log_kernel,
 )
-from .inkling2_prefill import prefill
+from .inkling2_prefill import prefill, scaled
 from .inkling2_residual import block_mix, message_gate, rms
 from .inkling2_sconv import conv
 
 
-def mm(x, w):
+def dense(x, w):
     # torch chooses entirely different GEMV algorithms for one row. Pin M
     # for the dense projections, including rank-64 gates and the untied head.
     t = x.shape[0]
@@ -28,10 +29,6 @@ def norm(x, w=None, dtype=torch.float32):
     return rms(x, w).to(dtype)
 
 
-def gate(h, m, lw, name):
-    return message_gate(h, m, lw, name, mm)
-
-
 def residual(blocks, h, query):
     if query.ndim == 3:
         return tuple(z for q in query for z in block_mix(blocks, h, q))
@@ -39,7 +36,16 @@ def residual(blocks, h, query):
 
 
 class Engine:
-    def __init__(self, w, cap=4096, det=True, direct=True, trace=False, profile=None):
+    def __init__(
+        self,
+        w,
+        cap=4096,
+        det=True,
+        direct=True,
+        trace=False,
+        profile=None,
+        native=False,
+    ):
         self.w = w
         self.layout = w.layout
         self.device = w.device
@@ -47,6 +53,9 @@ class Engine:
         self.det = det
         self.direct = direct
         self.profile = profile
+        self.native = native
+        self.linear = gemv if native else dense
+        self.exact = None
         self.cache = Cache(w, cap)
         self.tail = Tail(len(self.layout.physical), 1, self.device)
         self.tokens = torch.zeros(1, dtype=torch.long, device=w.device)
@@ -68,6 +77,9 @@ class Engine:
         #           prefix KV, verifier tail KV, next private index).
         lw = self.w.layers[self.layout.physical[s]]
         self.mark("residual")
+        mm = self.linear
+        convolve = native_conv if self.native else conv
+        experts = native_moe if self.native else moe
         raw = tail.raw[s]
         hist = self.cache.conv[s]
         spec = None if branch is None else branch[2]
@@ -75,7 +87,7 @@ class Engine:
             self.layers[(self.phase, s)] = h.clone()
 
         def mix(x, i, name, weight):
-            y = gate(x, None if msg is None else msg[i], lw, name)
+            y = message_gate(x, None if msg is None else msg[i], lw, name, mm)
             return norm(y, weight, torch.bfloat16)
 
         if lw.is_sliding:
@@ -94,21 +106,27 @@ class Engine:
         t = len(h)
         qr = mm(q, lw.q_w).view(1, t, 24, 128)
         rr = mm(q, lw.rel_lin_w).view(1, t, 24, 16)
-        _q_norm_clip_log_kernel[(1, t, 24)](
-            qr,
-            lw.q_norm_scale,
-            pos,
-            qr,
-            *qr.stride()[:3],
-            *qr.stride()[:3],
-            t,
-            22.627416997969522,
-            not lw.is_sliding,
-            128,
-        )
-        _rel_norm_clip_log_kernel[(1, t, 24)](
-            rr, lw.rel_norm_scale, pos, rr, t, 8.0, not lw.is_sliding, 16
-        )
+        if self.native:
+            qr = scaled(qr[0], lw.q_norm_scale, 22.627416997969522, pos, lw.is_sliding)[
+                None
+            ]
+            rr = scaled(rr[0], lw.rel_norm_scale, 8.0, pos, lw.is_sliding)[None]
+        else:
+            _q_norm_clip_log_kernel[(1, t, 24)](
+                qr,
+                lw.q_norm_scale,
+                pos,
+                qr,
+                *qr.stride()[:3],
+                *qr.stride()[:3],
+                t,
+                22.627416997969522,
+                not lw.is_sliding,
+                128,
+            )
+            _rel_norm_clip_log_kernel[(1, t, 24)](
+                rr, lw.rel_norm_scale, pos, rr, t, 8.0, not lw.is_sliding, 16
+            )
         rel = (rr.reshape(-1, 16) @ lw.rel_proj).view(t, 24, 1024)
         sink = mm(q, lw.sink_w)
         kl = mm(k, lw.k_w)
@@ -116,8 +134,8 @@ class Engine:
         self.mark("sconv")
         dwk = None if lw.is_sliding else mm(k, lw.k_conv_wp)
         dwv = None if lw.is_sliding else mm(v, lw.v_conv_wp)
-        kc = conv(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
-        vc = conv(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
+        kc = convolve(kl, lw.k_conv_static, 0, nv, hist, raw, spec, dwk)
+        vc = convolve(vl, lw.v_conv_static, 1024, nv, hist, raw, spec, dwv)
         self.mark("attention")
         key = kc.view(t, 8, 128).float()
         scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
@@ -131,7 +149,19 @@ class Engine:
             tail.kv[s, 0, :nv].copy_(key[:nv])
             tail.kv[s, 1, :nv].copy_(value[:nv])
             parts.append(
-                attention(
+                native_attention(
+                    qr[0],
+                    rel,
+                    sink,
+                    self.cache.kv[s],
+                    tail.kv[s],
+                    pos,
+                    length,
+                    lw.is_sliding,
+                    self.exact,
+                )
+                if self.native
+                else attention(
                     qr[0, :nv],
                     rel[:nv],
                     sink[:nv],
@@ -162,7 +192,7 @@ class Engine:
         a = parts[0] if len(parts) == 1 else torch.cat(parts)
         o = mm((a.float() * mm(q, lw.o_gate_w).float().sigmoid()).bfloat16(), lw.o_w)
         self.mark("sconv")
-        x = conv(o, lw.post_attn_conv_w, 2048, nv, hist, raw, spec).float()
+        x = convolve(o, lw.post_attn_conv_w, 2048, nv, hist, raw, spec).float()
         self.mark("residual")
         if self.trace:
             self.debug.update({(s, "att"): a, (s, "o"): o, (s, "x"): x})
@@ -176,11 +206,11 @@ class Engine:
         if self.trace:
             ids = torch.empty((t, 8), device=h.device, dtype=torch.int32)
             self.routes[(self.phase, s)] = ids
-        z = moe(m, lw, valid, ids, self.direct)
+        z = experts(m, lw, valid, ids, self.direct)
         self.mark("sconv")
         if self.trace:
             self.debug.update({(s, "min"): m, (s, "m"): z})
-        z = conv(z, lw.post_mlp_conv_w, 4352, nv, hist, raw, spec)
+        z = convolve(z, lw.post_mlp_conv_w, 4352, nv, hist, raw, spec)
         y = (x + z.float()).bfloat16()
         if self.trace:
             self.debug[s, "y"] = y
@@ -212,7 +242,7 @@ class Engine:
             self.w.final_norm_w,
             torch.bfloat16,
         )
-        return 30 * torch.tanh(mm(y, self.w.lm_head_w).float() / 30.0)
+        return 30 * torch.tanh(self.linear(y, self.w.lm_head_w).float() / 30.0)
 
     def start(self, pf, budget):
         assert pf["length"] + budget + 2 * self.r <= self.cache.cap

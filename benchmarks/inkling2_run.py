@@ -56,6 +56,7 @@ def parser():
     p.add_argument("--worker", action="store_true")
     p.add_argument("--reuse", type=Path)
     p.add_argument("--diagnostic", action="store_true")
+    p.add_argument("--native", action="store_true")
     return p
 
 
@@ -133,6 +134,11 @@ def run(a, work):
     )
     dump(root / "worker.json", meta)
     with torch.inference_mode():
+        if a.stage == "gemv":
+            from inkling2_gemv import inspect_gemv
+
+            inspect_gemv(root)
+            return
         for case in a.cases.split(","):
             path, r = CASES[case]
             print("START", case, time.ctime(), flush=True)

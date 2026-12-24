@@ -49,18 +49,21 @@ def collect(hf, layout, tok, dest):
         hook.remove()
 
 
-def diagnose(w, tok, dest):
+def diagnose(w, tok, dest, native=False):
     import torch
     from torch.nn.functional import linear
 
-    from lcs.engines.inkling2_engine import Engine, mm, prefill
+    from lcs.engines.inkling2_engine import Engine, prefill
+    from lcs.engines.inkling2_engine import dense as mm
     from lcs.engines.inkling2_moe import experts, moe, ordered
 
     rows = {}
     t = {}
     pf = prefill(w, probe(tok, 0), trace=t)
-    e = Engine(w, trace=True)
+    e = Engine(w, trace=True, native=native)
     e.start(pf, 32)
+    if native:
+        e.exact = pf["length"]
     e.step()
     for name, computed in [("pf", t), ("step", e.debug)]:
         ref = torch.load(dest / (name + ".pt"), weights_only=True, map_location="cuda")

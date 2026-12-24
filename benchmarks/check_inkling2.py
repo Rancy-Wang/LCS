@@ -57,8 +57,8 @@ def check_ar(a, w, tok, dest):
     if a.diagnostic:
         from inkling2_diagnostic import diagnose
 
-        diagnose(w, tok, dest)
-    eng = Engine(w)
+        diagnose(w, tok, dest, a.native)
+    eng = Engine(w, native=a.native)
     rows = []
     for length in LENGTHS:
         ref = torch.load(dest / f"hf-{length}.pt", weights_only=True)
@@ -83,6 +83,24 @@ def check_ar(a, w, tok, dest):
             assert predictions[-1].argmax().item() == int(eng.tokens[0])
         pred = torch.stack(predictions)
         err = (pred - logits).abs()
+        # Isolate any discrepancy introduced by fixed-size padding in the
+        # captured path. The strict control never participates in timings.
+        if a.native:
+            control = [pred[0]]
+            eng.start(pf, 32)
+            for i, token in enumerate(expected[:-1]):
+                eng.tokens.fill_(token)
+                eng.exact = len(ids) + i
+                eng.step()
+                control.append(eng.logits[0].cpu())
+            eng.exact = None
+            control = torch.stack(control)
+            print(
+                "Native exact shape",
+                length,
+                float((control - logits).abs().max()),
+                int((control.argmax(-1) != logits.argmax(-1)).sum()),
+            )
         assert pred.isfinite().all()
         eng.start(pf, 32)
         free = [eng.tokens[0].item()]
@@ -102,6 +120,10 @@ def check_ar(a, w, tok, dest):
             top2=indices.tolist(),
             text=tok.decode(free),
         )
+        if a.native:
+            row["control_max_abs"] = (control - logits).abs().amax(-1).tolist()
+            row["control_mae"] = (control - logits).abs().mean(-1).tolist()
+            row["control_teacher"] = control.argmax(-1).tolist()
         row["pass"] = (
             free == expected == row["teacher"]
             and max(row["max_abs"]) <= 1
@@ -135,5 +157,5 @@ def check_ar(a, w, tok, dest):
 
 if __name__ == "__main__":
     a = parser().parse_args()
-    assert a.stage == "ar"
+    assert a.stage in ("ar", "gemv")
     run(a, check_ar)
