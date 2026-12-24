@@ -46,3 +46,15 @@ A10 经 X5，14:58 UTC 复查 GPU0 A100-SXM4-80GB GPU-28724466-676c-013c-747a-ae
 
 ### 候选 5/10，修改前
 R5 仍慢于第 2 轮未过完整门禁的 23.28 ms 速度对照，继续同时优化两方。保留 rank 64 的批量 warp 实现，恢复对照已证明逐行算术相同的 K=2304 路由矩阵乘。用一个 warp 完成 sigmoid、带偏置 top8、无偏置归一化和有序回写，合成检查同时核实空槽与 ties。取消不必要的 RelPos 填充并验证行间一致性。重新核验全深度与强 AR，沿用原始正确性和五题计划。
+
+补记候选 4 的 A10 r4-verify 全部完成，退出 0，无外部进程，GPU 显存归零。Mini 同前缀 221/224、无高 margin 差异、MAE 0.1870，配对 AR 与 LCS 全部检查相同。峰值预留 55.6465 GiB。候选 5 在本地提交 1161dfd，ruff、19 项 CPU 测试和 diff 退出 0。待候选 4 的远端任务结束且卡清空后才切到候选 5。
+
+候选 5 的 r5-micro、r5-verify 均退出 0。主命令为 "$REF" -Bu benchmarks/bench_inkling2_opt.py <stage> --gpu "$GPU" --uuid "$UUID" --output "$RUN/<job>"，verify 附加 --reuse "$BASELINE/r6-ar" --dense warp --tensor --splits 4 --ns 16 --cases var3,var4,var5,mini3。BASELINE=/homes/ruoxi07/experiments/lcs/2026-12-24-inkling2-varloop-lcs。144 组路由全部选中相同的专家，最大权重误差 2.38e-7；182 次因果行对照、90 次共享专家对照均无差异。旧/新 AR 2K×128 三次中位 ms/步，Mini 21.271/14.009，VarLoop R3 21.267/14.014，R4 27.071/17.938，R5 32.911/21.873。未牺牲 AR 性能。部署为共享稠密 warp 核、按紧凑索引分组的 4 段 split-K Tensor Core 计算（单行不建分组）、向量化激活合并、全批量门控、设备长度 NS=16 注意力和每步/周期一次完整图重放。
+HF 同前缀各 224 位置。VarLoop 共 672/672，Mini 221/224，3 个首分歧的前缀长度与零基生成位置为 128/25、1025/3、2048/10，HF margin 0.07516、0.02024、0.05233，BF16 ULP 分别 [3,1]、[1,0]、[0,0]，无高 margin 异常。与旧引擎独立对照的误差范围见 summary.json 的 verification。四配置 40 条回滚轨迹，534 周期、1280 个解码位置，220 个部分拒绝周期、104 次 Archive 和 142 个 pivot 周期。强制干预和自然输出下逐周期与干净图及 AR 比较所有已提交缓存，包括 SConv，全部一致。峰值预留 55.586 GiB，无外部进程。
+15:45 UTC 整套验证成功并清空显存后启动 r5-calib calibrate --cases var3,var4,var5 --checks "$RUN/r5-verify"，使用非评测三题。
+
+r5-calib 退出 0，所有 8+12+12 个配置均与 AR 的输出相同。每组校准 144 个 decode 位置，选取 R3 TailOnly dec_k=1（10.74597 ms/token）、R4 Single dec_k=0（12.32787）、R5 Start2 dec_k=0（15.48773）。R4 的 Sparse dec_k=0 为 12.32822，差距很小，不主张存在确定优势。每份策略的 SHA256 依次为 6769f324b7c1be489277d924fde50af6cb971d8162c7b427b0a9f80db1a76ac9、3fc00b434a62a90eb0a3c6b7716dfdae51b72e021ca17ce585f34a6cd209370b、62971dba968a4a7452a56634e1af70e372baf4c9e8a4b132f18a776366b476ea。
+15:50 UTC 在 r5-calib 成功并释放 GPU 后启动 r5-quick quick --cases var3,var4,var5 --checks "$RUN/r5-verify" --policy "$RUN/r5-calib"。仅 Math500 指定 5 题，先分层 DET1，再对旧 AR、优化 AR、优化 LCS 执行 OABBAO 两次计时，随后对 86 号做无插桩和 CUDA 事件插桩重复。每种方法另行捕获并预热。
+
+候选 5 终验。A10 于 16:08:33 UTC 完成 r5-quick，退出 0，无外部进程和监控错误。优化 AR 与 LCS 的 15 组 DET1 及 DET0 两次计时完全一致，共 4755 个输出 token（按每组一次计），全部自然 EOS。相对优化 AR，R3/4/5 decode 1.289/1.493/1.545×，端到端 1.255/1.425/1.473×。15/15 组同时领先。旧版与新版 AR 有 11 组跨版本差异，均两次同前缀重放一致，已保存 top-8、margin 与 ULP。第 86 题各方法的无插桩和有插桩输出均一致，优化图为每步或周期一次。未运行 20 题。
+$REF -B benchmarks/summarize_inkling2_opt.py "$RUN" r5-micro r5-verify r5-calib r5-quick "$RUN/report" 退出 0，核对 90 行配对数据、15 组 DET1、11 份差异和三份冻结策略。四个作业均使用 1161dfd37b567e0a3e0c4fe37ac8bf3f185b98e4，退出 0，结束显存均为 0 MiB。16:08 UTC 复查 GPU0 无进程。仅回传三份小型汇总文件，SHA256 与远端相同。全部原始日志保留于 $RUN。参见 [实测报告](RESULTS.md)。共 5/10 轮，达到短测目标，最后的报告提交不修改程序。
