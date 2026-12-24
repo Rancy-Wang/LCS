@@ -134,6 +134,9 @@ def run(a, work):
     )
     dump(root / "worker.json", meta)
     with torch.inference_mode():
+        if a.stage == "micro":
+            work(a, None, None, root)
+            return
         if a.stage == "indexed":
             from inkling2_gemv import gemv_test, shape_test
 

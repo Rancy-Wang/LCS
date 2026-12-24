@@ -61,15 +61,18 @@ class LCS(Engine):
         L = self.cache.length
         width = self.width.minimum(self.remaining).clamp_min(1)
         cols = self.cols
-        valid = cols < width
-        pos = L + cols
+        # The proposal chain always has R entries, even on an anchor-only graph.
+        W = getattr(self, "slots", R)
+        self.current_width = width
+        valid = cols[:W] < width
+        pos = L + cols[:W]
         pre = self.stages(
             "prelude",
             0,
             6,
-            (F.embedding(self.tokens, self.w.embed_w), ()),
+            (F.embedding(self.tokens[:W], self.w.embed_w), ()),
             pos,
-            R,
+            W,
             valid,
             self.tail,
         )
@@ -132,13 +135,13 @@ class LCS(Engine):
                 12,
                 mixed,
                 where,
-                R,
+                W,
                 active,
                 self.tail,
                 prev,
                 branch=(lambda j: spec(6 + j)) if draft else None,
             )
-            prev = slice_state(c, R)
+            prev = slice_state(c, W)
             if r < start:
                 continue
             if tailonly and r == start:
@@ -186,7 +189,7 @@ class LCS(Engine):
                     6,
                     c,
                     where,
-                    R,
+                    W,
                     active,
                     bank,
                     branch=(lambda j: spec(18 + j)) if draft else None,
@@ -211,13 +214,13 @@ class LCS(Engine):
                 chain = chain.scatter(0, size, pred[-1:])
                 size = size + 1
             if r == R:
-                self.logits = logits[:R]
+                self.logits = logits[:W]
                 saved.append((base, chain, size))
                 break
             if r not in self.signals:
                 continue
             self.mark("pivot")
-            b = first_bad(self.tokens, width, pred[:R], cols) + 1
+            b = first_bad(self.tokens, width, pred[:W].expand_as(cols), cols) + 1
             root = pred.gather(0, b - 1)
             if self.intervene:
                 val = self.forced[r - 1 : r]
@@ -240,7 +243,9 @@ class LCS(Engine):
                 hist = fresh
                 base, chain, size = b, root.expand_as(cols), self.one
         self.mark("commit")
-        n, root, edge = accept(self.tokens, width, pred[:R], cols, self.remaining)
+        n, root, edge = accept(
+            self.tokens, width, pred[:W].expand_as(cols), cols, self.remaining
+        )
         tokens, w, owner = recover(self.tokens, n, root, saved, cols)
         if self.poison:
             self.tail.raw.masked_fill_((cols >= n)[None, :, None], float("nan"))
@@ -251,13 +256,15 @@ class LCS(Engine):
                 a.kv.fill_(float("nan"))
                 a.raw.fill_(float("nan"))
         self.cache.publish(self.tail, n)
-        self.output = torch.cat([n, width, edge, owner, pivot, w, pred[:R]])
+        self.output = torch.cat([n, width, edge, owner, pivot, w, pred[:W]])
         self.width.copy_(w)
         self.tokens.copy_(tokens)
         self.remaining.sub_(n)
 
     def read(self, stats=None):
         n, width, edge, owner, pivot, next_w, *pred = self.output.tolist()
+        if hasattr(self, "graphs"):
+            self.bucket = 1 if next_w == 1 else self.r
         if self.segmented:
             self.host_length += n - 1
         if self.det:
