@@ -12,7 +12,7 @@ def reference(hf, layout, tok, dest, a):
     for length in LENGTHS:
         ids = probe(tok, length)
         target = dest / f"hf-{length}.pt"
-        if a.reuse:
+        if a.reuse and (a.reuse / dest.name / "model.json").is_file():
             src = a.reuse / dest.name
             used = json.loads((src / "model.json").read_text())
             current = json.loads((dest / "model.json").read_text())
@@ -54,6 +54,10 @@ def check_ar(a, w, tok, dest):
 
     from lcs.engines.inkling2_engine import Engine, prefill
 
+    if a.diagnostic:
+        from inkling2_diagnostic import diagnose
+
+        diagnose(w, tok, dest)
     eng = Engine(w)
     rows = []
     for length in LENGTHS:
@@ -68,6 +72,7 @@ def check_ar(a, w, tok, dest):
         eng.start(pf, 32)
         eng.replay()
         assert torch.equal(eng.logits, eager), "eager/graph"
+        assert torch.equal(eng.logits.argmax(-1), eng.tokens)
         eng.start(pf, 32)
         predictions = [pf["logits"][0].cpu()]
         expected = logits.argmax(-1).tolist()
@@ -75,6 +80,7 @@ def check_ar(a, w, tok, dest):
             eng.tokens.fill_(token)
             eng.replay()
             predictions.append(eng.logits[0].cpu())
+            assert predictions[-1].argmax().item() == int(eng.tokens[0])
         pred = torch.stack(predictions)
         err = (pred - logits).abs()
         assert pred.isfinite().all()
@@ -123,6 +129,7 @@ def check_ar(a, w, tok, dest):
             row["text"][:128],
         )
     maes = [x for row in rows for x in row["mae"]]
+    assert json.loads((dest / "dequant.json").read_text())["bad"] == 0
     assert all(row["pass"] for row in rows) and sum(maes) / len(maes) <= 0.10
 
 

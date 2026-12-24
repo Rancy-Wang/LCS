@@ -6,6 +6,7 @@ import torch
 import torch.nn.functional as F
 import triton
 import triton.language as tl
+from triton.language.extra.cuda import libdevice
 
 
 @triton.jit
@@ -81,7 +82,7 @@ def _moe_gemm_kernel(
         k_mask = offs_k < (K_dim - k)
         a = tl.load(a_ptrs, mask=tok_mask[:, None] & k_mask[None, :], other=0.0)
         w = tl.load(w_ptrs, mask=k_mask[:, None] & n_mask[None, :], other=0.0)
-        acc += tl.dot(a, w)
+        acc = tl.dot(a, w, acc)
         a_ptrs += BLOCK_K * stride_ak
         w_ptrs += BLOCK_K * stride_wk
 
@@ -102,8 +103,8 @@ def _softcapped_swiglu_kernel(
     base_gu = GU_ptr + row * (2 * I_dim)
     g = tl.load(base_gu + offs, mask=mask, other=0.0).to(tl.float32)
     u = tl.load(base_gu + I_dim + offs, mask=mask, other=0.0).to(tl.float32)
-    t_g = 2.0 * tl.sigmoid(0.5 * g) - 1.0  # tanh(g / 4.0)
-    t_u = 2.0 * tl.sigmoid(0.08 * u) - 1.0  # tanh(u / 25.0)
+    t_g = libdevice.tanh(g / 4.0)
+    t_u = libdevice.tanh(u / 25.0)
     res = (4.0 * t_g) * tl.sigmoid(g) * (25.0 * t_u)
     tl.store(ACT_ptr + row * I_dim + offs, res.to(ACT_ptr.dtype.element_ty), mask=mask)
 
@@ -205,7 +206,9 @@ def experts(x, lw, ids, weights, direct=False):
     if m <= 6 and not direct:
         out.masked_fill_((ids.view(-1, 1) == 128), 0.0)
     result = torch.empty_like(x)
-    _moe_reduce_k8_kernel[(m, 9)](out, weights, result, 2304, 256, num_warps=4)
+    _moe_reduce_k8_kernel[(m, 9)](
+        out, weights, result, 2304, 256, num_warps=4, enable_fp_fusion=False
+    )
     return result
 
 
@@ -224,6 +227,44 @@ def moe(x, lw, valid=None, trace=None, direct=True):
         ids = torch.empty((m, 8), dtype=torch.int32, device=x.device)
         weights = torch.empty_like(ids, dtype=torch.float32)
         _route[(m,)](logit, lw.router_bias, ids, weights, valid, num_warps=1)
+    ids, perm = ids.sort(dim=-1)
+    weights = weights.gather(1, perm)
     if trace is not None:
         trace.copy_(ids)
     return experts(x, lw, ids, weights, m == 1 and direct)
+
+
+def ordered(x, lw):
+    """Prefill GEMMs grouped by actual expert occupancy, with eager summation order.
+
+    One host transfer of the histogram per layer. No ragged control flow in decode.
+    """
+    scores = F.linear(x.float(), lw.router_w).sigmoid()
+    ids = (scores + lw.router_bias).topk(8, sorted=False).indices
+    p = scores.gather(1, ids)
+    weights = p / (p.sum(-1, keepdim=True) + 1e-20) * 8.0
+    hist = ids.new_zeros(128)
+    hist.scatter_add_(0, ids.flatten(), torch.ones_like(ids.flatten()))
+    # The reference groups by expert, top-k slot, then token position.
+    order = ids.T.flatten().argsort(stable=True)
+    tok = order % len(x)
+    sizes = hist.tolist()
+    active = [i for i, c in enumerate(sizes) if c]
+    pieces = x.index_select(0, tok).split([sizes[i] for i in active])
+    gu = torch.cat([F.linear(part, lw.gate_up_w[i]) for i, part in zip(active, pieces)])
+    g, u = gu.float().chunk(2, dim=-1)
+    act = (
+        torch.tanh(g / 4.0) * 4.0 * g.sigmoid() * (torch.tanh(u / 25.0) * 25.0)
+    ).bfloat16()
+    pieces = act.split([sizes[i] for i in active])
+    down = torch.cat([F.linear(part, lw.down_w[i]) for i, part in zip(active, pieces)])
+    output = torch.empty_like(down)
+    output.index_copy_(0, tok * 8 + order // len(x), down)
+    perm = ids.argsort(1)
+    terms = (output.view(len(x), 8, -1) * weights.unsqueeze(-1)).gather(
+        1, perm.unsqueeze(-1).expand(-1, -1, x.size(-1))
+    )
+    acc = terms[:, 0]
+    for i in range(1, 8):
+        acc = acc + terms[:, i]
+    return acc.bfloat16()

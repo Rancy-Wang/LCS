@@ -37,3 +37,9 @@ Math500 test.jsonl SHA256 35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4
 A10 经 X5，07:01 UTC GPU0 UUID GPU-28724466-676c-013c-747a-ae88ed3f11ec 空闲，其余繁忙。NFS 可写，597 GiB 可用，无 quota CLI，ulimit -f unlimited。模板实测 low 与数值 0.2 完全相同，见 template.log。候选一实现模型加载、动态层数、共享算子、AR、基础状态机与 Gate0/1/2 脚本。以独立 HF eager 参考和同卡旧 AR 核验数值与延迟。目标是验证后续 LCS 所依赖的完整 AR；不因数值误差修改验证标准。
 
 Gate0 本地隔离 Python 第一次缺 safetensors（收集退出 2），使用 uv 离线增加该依赖，候选未改。ruff check、git diff --check、python -B -m pytest -q tests 退出 0，13 passed。固定 revision 下载结束且主文件 SHA256 核对成功，没有 MTP。
+
+候选 1 提交 babd59081ae7cb4533035d396e90002dbf65573e。A10 GPU0，$RUN/r1-ar，check_inkling2.py ar，退出 1，无外部进程。Mini 7×32 参考已缓存。引擎权重 48.647 GiB，短题自由生成一致，128、1023、1025、2048 自由生成不一致。发现 eager 复验后 self.logits 指向 eager 张量，强制输入检查反复读取同一行。首 token 的 MAE 0.137 至 1.273 说明还存在独立的数值问题。未进 Gate2。
+
+### 候选 2/10，修改前
+
+修复图输出所有权。逐层拆解 HF 对照，复用同一环境同一输入的 HF logits，精确对齐 prefill 的 FP32 归约、注意力与 MoE 顺序，增加原始量化文件抽样复算与独立算子误差诊断。优先验证 Mini，保留全部原始输入和门槛。

@@ -348,3 +348,55 @@ def extract(hf, layout, device="cuda:0"):
         dev,
         layout,
     )
+
+
+def audit(path, hf):
+    """Re-read selected source rows, independently of HF's conversion ops."""
+    from safetensors import safe_open
+
+    rows = []
+    mag = torch.tensor([0, 0.5, 1, 1.5, 2, 3, 4, 6])
+    with safe_open(
+        str(Path(path) / "model-00001-of-00001.safetensors"), framework="pt"
+    ) as f:
+        for j, layer in enumerate(hf.model.layers):
+            prefix = f"model.llm.layers.{j}.mlp.experts."
+            for name, mat in [
+                ("w13", layer.mlp.experts.gate_up_proj),
+                ("w2", layer.mlp.experts.down_proj),
+            ]:
+                key = prefix + name + "_weight"
+                assert mat.dtype == torch.bfloat16 and mat.is_contiguous()
+                for e, start in [(0, 0), (63, 1152), (127, 2296)]:
+                    x = f.get_slice(key)[e, start : start + 8]
+                    scales = f.get_slice(key + "_scale")[e, start : start + 8].float()
+                    if j < 20:
+                        raw = x.long()
+                        codes = torch.stack([raw % 16, raw // 16], -1).flatten(1)
+                        values = mag[codes % 8] * torch.where(codes >= 8, -1.0, 1.0)
+                        scaled = values * scales.repeat_interleave(16, 1)
+                        a = f.get_tensor(key + "_amax")[e]
+                        d = f.get_tensor(key + "_outer_scale_denominator")[0]
+                        # HF materializes the floating conversion inputs with
+                        # the destination parameter dtype first.
+                        y = scaled * (a.bfloat16().float() / d.bfloat16().float())
+                        full = scaled * (a / d)
+                    else:
+                        y = full = x.float() * torch.exp2(
+                            scales - 127
+                        ).repeat_interleave(32, 1)
+                    idx = torch.arange(start, start + 8)
+                    if name == "w13":
+                        idx = idx // 2 + 1152 * (idx % 2)
+                    actual = mat[e].index_select(0, idx)
+                    rows.append(
+                        dict(
+                            layer=j,
+                            name=name,
+                            expert=e,
+                            n=actual.numel(),
+                            bad=int((actual != y.bfloat16()).sum()),
+                            raw_fp32_bad=int((actual != full.bfloat16()).sum()),
+                        )
+                    )
+    return rows

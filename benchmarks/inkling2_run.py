@@ -55,6 +55,7 @@ def parser():
     p.add_argument("--cases", default=",".join(CASES))
     p.add_argument("--worker", action="store_true")
     p.add_argument("--reuse", type=Path)
+    p.add_argument("--diagnostic", action="store_true")
     return p
 
 
@@ -147,6 +148,16 @@ def run(a, work):
             torch.cuda.reset_peak_memory_stats()
             hf, layout = load_hf(path, r)
             print("CPU converted", time.ctime())
+            if a.stage == "ar" and Path(sys.argv[0]).name == "check_inkling2.py":
+                from lcs.models.inkling2_weights import audit
+
+                checks = audit(path, hf)
+                counters = {
+                    k: sum(row[k] for row in checks)
+                    for k in ["n", "bad", "raw_fp32_bad"]
+                }
+                print("Quantization audit", counters)
+                dump(dest / "dequant.json", dict(**counters, rows=checks))
             hf.to("cuda:0")
             assert hf.config.loop_num_passes == r
             info = dict(
@@ -164,6 +175,10 @@ def run(a, work):
                 from check_inkling2 import reference
 
                 reference(hf, layout, tok, dest, a)
+                if a.diagnostic:
+                    from inkling2_diagnostic import collect
+
+                    collect(hf, layout, tok, dest)
             w = extract(hf, layout)
             del hf
             gc.collect()

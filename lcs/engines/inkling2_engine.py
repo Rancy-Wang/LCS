@@ -11,9 +11,9 @@ from .inkling2_moe import moe
 from .inkling2_norm import (
     _q_norm_clip_log_kernel,
     _rel_norm_clip_log_kernel,
-    rms_norm_out,
 )
 from .inkling2_prefill import prefill
+from .inkling2_residual import block_mix, message_gate, rms
 from .inkling2_sconv import conv
 
 
@@ -25,32 +25,17 @@ def mm(x, w):
 
 
 def norm(x, w=None, dtype=torch.float32):
-    result = torch.empty(x.shape, dtype=dtype, device=x.device)
-    rms_norm_out(x.contiguous(), w, result)
-    return result
-
-
-def residual(blocks, h, query):
-    states = norm(torch.stack((*blocks, h.float()), dim=1))
-    q = query.reshape(-1, 2304)
-    # Batch rows are independent, and at most five block values enter the sum.
-    scores = states @ q.T * (2304**-0.5)
-    return (scores.transpose(1, 2).softmax(-1) @ states).unbind(1)
+    return rms(x, w).to(dtype)
 
 
 def gate(h, m, lw, name):
-    if m is None:
-        return h
-    # Only verifier rows are ever passed into either message projection.
-    nv = len(m)
-    x = h[:nv]
-    z = mm(
-        torch.cat([norm(x), norm(m)], 1).bfloat16(), getattr(lw, name + "_mg_down")
-    ).float()
-    f = mm(z, getattr(lw, name + "_mg_fg")).tanh()
-    g = mm(z, getattr(lw, name + "_mg_mg")).tanh()
-    y = (1.0 - f) * x + g * m
-    return torch.cat((y, h[nv:])) if len(h) > nv else y
+    return message_gate(h, m, lw, name, mm)
+
+
+def residual(blocks, h, query):
+    if query.ndim == 3:
+        return tuple(z for q in query for z in block_mix(blocks, h, q))
+    return block_mix(blocks, h, query)
 
 
 class Engine:
@@ -71,6 +56,7 @@ class Engine:
         self.trace = trace
         self.routes = {}
         self.layers = {}
+        self.debug = {}
         self.phase = "ar"
 
     def mark(self, label):
@@ -102,6 +88,8 @@ class Engine:
             q = mix(af, 0, "q", lw.q_in_ln)
             k = mix(kf, 1, "k", lw.k_in_ln)
             v = mix(vf, 2, "v", lw.v_in_ln)
+        if self.trace:
+            self.debug[s, "qin"] = q
         self.mark("attention")
         t = len(h)
         qr = mm(q, lw.q_w).view(1, t, 24, 128)
@@ -135,6 +123,8 @@ class Engine:
         scale = 22.627416997969522 / (key.norm(dim=-1, keepdim=True) + 1.0e-6)
         key = (key * scale.clamp_max(1.0)).bfloat16()
         value = norm(vc.view(t, 8, 128), dtype=torch.bfloat16)
+        if self.trace:
+            self.debug.update({(s, "q"): qr[0], (s, "k"): key, (s, "v"): value})
         length = self.cache.length
         parts = []
         if nv:
@@ -174,6 +164,8 @@ class Engine:
         self.mark("sconv")
         x = conv(o, lw.post_attn_conv_w, 2048, nv, hist, raw, spec).float()
         self.mark("residual")
+        if self.trace:
+            self.debug.update({(s, "att"): a, (s, "o"): o, (s, "x"): x})
         if lw.is_boundary:
             blocks = (*blocks, h.float())
         else:
@@ -186,8 +178,13 @@ class Engine:
             self.routes[(self.phase, s)] = ids
         z = moe(m, lw, valid, ids, self.direct)
         self.mark("sconv")
+        if self.trace:
+            self.debug.update({(s, "min"): m, (s, "m"): z})
         z = conv(z, lw.post_mlp_conv_w, 4352, nv, hist, raw, spec)
-        return (x + z.float()).bfloat16(), blocks
+        y = (x + z.float()).bfloat16()
+        if self.trace:
+            self.debug[s, "y"] = y
+        return y, blocks
 
     def stages(
         self, phase, start, n, state, pos, nv, valid, tail, prev=None, branch=None
@@ -248,11 +245,15 @@ class Engine:
             self.graph = torch.cuda.CUDAGraph()
             with torch.cuda.graph(self.graph, stream=stream):
                 self.step()
+        self.captured_logits = self.logits
+        self.captured_output = self.output
         torch.cuda.current_stream().wait_stream(stream)
         self.start(pf, 1)
 
     def replay(self):
         self.graph.replay()
+        self.logits = self.captured_logits
+        self.output = self.captured_output
 
     def generate(self, ids, budget, stats=None):
         import time
