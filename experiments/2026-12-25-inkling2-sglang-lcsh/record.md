@@ -37,3 +37,13 @@ lcs/engines/inkling2_{fast,online,lcs,prefill,df*,hybrid*} 的 Python/CUDA 代�
 ### 候选 3/10，修改前
 
 显式释放事件回调所用对象，重跑静态检查和测试。上卡先测非评测的 5/8 行宽、P1/P2 草稿、稀疏和尾槽早读，建立优化前的组件基准。
+
+候选 3 本地 ruff、pytest（24 passed）、diff、push、远端 fast-forward 均退出 0。提交 182857d961b4187e0cf13b7afcb67f766495b878。以下 $B 指 `$REF -Bu benchmarks/bench_inkling2_hybrid.py STAGE --cases mini3 --gpu 7 --uuid "$UUID" --output "$RUN/JOB"`。$B probe 的 r3-probe 与 r3-probe-b 在 CPU 加载过程中 GPU 7 先后出现外部 PID 3948354、3957176，gpu_guard 均主动只停本作业（worker -15，launcher 1）。复核 A10/A11 均全卡繁忙、A13 0 卡亦有计算常驻，A12 7 外部进程均已退出，在同一空卡重试 r3-probe-c，结果后补。
+
+### 候选 4/10，修改前
+
+先加入针对新路径的毒丸、上下文独立重算、三段回滚与强制归档验证。结合候选 3 探针的时间和接受率证据优化，补非评测校准与冻结、正式四路计时和插桩入口。所有性能测量均由整图真实 replay 得出。
+
+候选 3 补录，r3-probe-c 退出 0，gpu_guard external=[]，monitor_error=null，峰值 51.53 GiB reserved。独立 PROMPTS[2] 的 96 decode token 在 6 个策略全匹配 AR。DF8 / late8 / DF5 / late_tail5 / tail8 / sparse8 无插桩分别 27.76 / 33.56 / 23.92 / 28.18 / 35.78 / 39.53 ms/cycle；gamma 5.65 / 5.05 / 4.17 / 3.69 / 5.33 / 5.33。DF8 事件版 MoE 15.46 ms，残差 5.19，DF 1.55（其中 unembed 0.59、selector 0.12）；late8 另有 3.91 early、1.74 draft_pre。任务退出后同卡被其他作业使用。
+
+候选 4 采用两种低成本 LCS 分支。用 DFlash2 条件分布给出的高概率备选纠正锚点，或下一个未验证的槽位做锚点，沿真实前缀合批运行额外一行 Prelude、Core1 和终端 Coda。共享矩阵运算，私有 KV 和卷积历史，只有位置及锚点二者都被最终全深度确认才进入下一轮。独立对照保留 P1、P2、Archive 和完整草拟器。

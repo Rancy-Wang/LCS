@@ -112,19 +112,23 @@ extern "C" void gate_norm(cudaStream_t s,const float* x,const float* m,const flo
 
 // One compact job per distinct expert. Assignment indices are t*8 + rank
 // in expert-ID order. No padded token matrices or host histogram.
-struct Job { int expert, n, ids[9]; };
+struct Job { int expert, n, ids[8]; };
 __global__ void schedule(const int* ids,Job* jobs,int n){
     int i=threadIdx.x;
     __shared__ int shared[72];
-    if(i<n) shared[i]=ids[i];
+    if(i<n){ shared[i]=ids[i]; jobs[i].n=0; }
     __syncthreads();
     if(i>=n)return;
     int e=shared[i];
     if(e>=128)return;
-    for(int j=0;j<i;j++)if(shared[j]==e)return;
+    // The ninth use starts a separate job. This keeps the hot path a
+    // single MMA tile, even when all nine rows route to the same expert.
+    int previous=0;
+    for(int j=0;j<i;j++) previous+=shared[j]==e;
+    if(previous && previous!=8)return;
     Job &job=jobs[i];
     int count=0;
-    for(int j=i;j<n;j++)if(shared[j]==e)job.ids[count++]=j;
+    for(int j=i;j<n && count<8;j++)if(shared[j]==e)job.ids[count++]=j;
     job.expert=e;
     job.n=count;
 }
@@ -172,7 +176,7 @@ __global__ void project(const bf* A,const bf* x,const int* ids,const Job* jobs,f
     // Only the owner of this expert has a nonzero count.
     const bf* w=A+e*H*K;
     #define ROWS(m) case m: tile<m,K,Up>(w,x,out,j.ids,pairs);break
-    switch(j.n){ROWS(1); ROWS(2); ROWS(3); ROWS(4); ROWS(5); ROWS(6); ROWS(7); ROWS(8); ROWS(9);}
+    switch(j.n){ROWS(1); ROWS(2); ROWS(3); ROWS(4); ROWS(5); ROWS(6); ROWS(7); ROWS(8);}
 }
 
 
@@ -219,10 +223,7 @@ __global__ void tensor_project(const bf* A,const bf* x,const int* ids,const Job*
         mma_tile<K,Up,true>(A+e*H*K,x,out,nullptr,1,pairs);
     }else{
         int n=jobs[i].n;
-        if(n)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids,min(n,8),pairs);
-        // Only an expert shared by all eight verification rows AND the
-        // speculative row needs a second 16x8 tile.
-        if(n>8)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids+8,1,pairs);
+        if(n)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids,n,pairs);
     }
 }
 
@@ -290,7 +291,6 @@ extern "C" void experts(cudaStream_t s,const bf* x,const bf* gu,const bf* down,
                         bf* y,int rows,int splits,int tensor){
     int pairs=8*rows;
     if(rows>1){
-        cudaMemsetAsync(jobs,0,sizeof(Job)*pairs,s);
         schedule<<<1,96,0,s>>>(ids,jobs,pairs);
     }
     dim3 grid(36,pairs,splits);

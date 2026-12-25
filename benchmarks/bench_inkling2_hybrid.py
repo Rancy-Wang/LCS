@@ -49,6 +49,9 @@ def instrument(w, df, side, rule, pf, cycles=16, plain=True):
     result = {}
     for enabled in [False, True] if plain else [True]:
         free()
+        if plain and not enabled:
+            assert torch.cuda.max_memory_reserved() <= 70 * 2**30
+            torch.cuda.reset_peak_memory_stats()
         e = make(w, df, side, rule, profile=tap if enabled else None)
         warmup(e, pf)
         e.start(pf, 1024)
@@ -95,6 +98,11 @@ def instrument(w, df, side, rule, pf, cycles=16, plain=True):
             if 200006 in got:
                 break
         result["profile" if enabled else "plain"] = rows
+        if plain and not enabled:
+            result["isolated_peak"] = dict(
+                allocated=torch.cuda.max_memory_allocated() / 2**30,
+                reserved=torch.cuda.max_memory_reserved() / 2**30,
+            )
         e = None
     if plain:
         assert [x["tokens"] for x in result["plain"]] == [
@@ -173,6 +181,66 @@ def probe_set(w, df, tok, dest):
             )
 
 
+def candidates():
+    for width in (8, 7, 6, 5, 4):
+        yield dict(policy="df", width=width)
+    for width in (8, 7, 6, 5):
+        yield dict(policy="sibling", width=width)
+    for width in (7, 6, 5):
+        yield dict(policy="frontier", width=width)
+    for policy in ("late", "late_tail", "sparse", "single", "tail"):
+        for k in (0, 1):
+            yield dict(policy=policy, width=8, dec_k=k)
+
+
+def calibrate(w, df, tok, dest):
+    from inkling2_calibration import PROMPTS, timed
+    from inkling2_opt_eval import warmup
+
+    from lcs.engines.inkling2_prefill import prefill
+
+    prefix = [prefill(w, template(tok, s), features=True) for s in PROMPTS]
+    ar = make(w, df, "A", {})
+    warmup(ar, prefix[0])
+    refs = [timed(ar, p, 97) for p in prefix]
+    dump(dest / "calib-reference.json", refs)
+    del ar
+    data = []
+    for ix, rule in enumerate(candidates()):
+        free()
+        side = "D" if rule["policy"] == "df" else "H"
+        e = make(w, df, side, rule)
+        warmup(e, prefix[0])
+        rows = [timed(e, p, 97) for p in prefix]
+        dump(dest / f"calib-{ix}.json", rows)
+        assert all(
+            r["tokens"] == t["tokens"] for r, t in zip(rows, refs, strict=True)
+        ), rule
+        row = describe(rule, rows)
+        print("Calibration", row, flush=True)
+        data.append(row)
+        dump(dest / "calibration.json", data)
+        del e
+    ret = {}
+    for side in "DH":
+        options = [r for r in data if (r["rule"]["policy"] == "df") == (side == "D")]
+        if side == "H":
+            options = [r for r in options if r["head_offered"] and r["head_hits"]]
+        ret[side] = min(options, key=lambda r: r["cost_ms"])["rule"]
+    dump(
+        dest / "policy.json",
+        dict(
+            D=ret["D"],
+            H=ret["H"],
+            L=dict(policy="tail", dec_k=0),
+            target=CFG,
+            prompts=PROMPTS,
+        ),
+    )
+    print("FROZEN", ret)
+    return ret
+
+
 def work(a, w, tok, dest):
     from lcs.engines.inkling2_df import Drafter
 
@@ -180,6 +248,33 @@ def work(a, w, tok, dest):
     df = Drafter(DRAFT, w, 4096)
     if a.stage == "probe":
         probe_set(w, df, tok, dest)
+    elif a.stage in ("all", "check"):
+        from inkling2_hybrid_checks import poison
+        from inkling2_hybrid_eval import evaluate
+        from inkling2_opt_checks import rollback
+
+        free()
+        poison(w, df, tok, dest, make, dict(policy="sibling", width=8), "H")
+        free()
+        poison(w, df, tok, dest, make, dict(policy="df", width=8), "D")
+        free()
+        poison(w, df, tok, dest, make, dict(policy="sparse", width=8), "H")
+        free()
+        rollback(w, tok, dest, CFG)
+        free()
+        if a.stage == "all":
+            rules = calibrate(w, df, tok, dest)
+            for side in "DH":
+                rule = rules[side]
+                if (
+                    rule["width"] != 8
+                    or rule["policy"] not in ("df", "sibling", "sparse")
+                    or rule.get("dec_k", 0)
+                ):
+                    free()
+                    poison(w, df, tok, dest, make, rule, side)
+            free()
+            evaluate(w, df, tok, dest, rules, make, free, instrument)
     else:
         raise ValueError(a.stage)
 

@@ -6,6 +6,13 @@ import triton.language as tl
 
 
 @triton.jit
+def _sample(X, Hist, i, c, k, C: tl.constexpr):
+    before = tl.load(Hist + (k + 3) * 6656 + c, k < 0, 0.0)
+    current = tl.load(X + k * C + i, k >= 0, 0.0)
+    return tl.where(k < 0, before, current).to(tl.float32)
+
+
+@triton.jit
 def _conv(
     X,
     W,
@@ -19,6 +26,7 @@ def _conv(
     NV: tl.constexpr,
     Spec: tl.constexpr,
     Dyn: tl.constexpr,
+    Fork: tl.constexpr,
 ):
     h = tl.program_id(0)
     i = h * 128 + tl.arange(0, 128)
@@ -39,12 +47,20 @@ def _conv(
     for q in tl.static_range(NV + Spec):
         x = tl.load(X + q * C + i).to(tl.float32)
         if q == NV:
-            a = tl.load(DHist + c).to(tl.float32)
-            b = tl.load(DHist + 6656 + c).to(tl.float32)
-            d = tl.load(DHist + 13312 + c).to(tl.float32)
-            tl.store(DHist + c, b)
-            tl.store(DHist + 6656 + c, d)
-            tl.store(DHist + 13312 + c, x)
+            if Fork:
+                # A one-row sibling needs no persistent speculative history.
+                # Read the last three raw inputs on its own verified prefix.
+                base = tl.load(DHist)
+                a = _sample(X, Hist, i, c, base - 3, C)
+                b = _sample(X, Hist, i, c, base - 2, C)
+                d = _sample(X, Hist, i, c, base - 1, C)
+            else:
+                a = tl.load(DHist + c).to(tl.float32)
+                b = tl.load(DHist + 6656 + c).to(tl.float32)
+                d = tl.load(DHist + 13312 + c).to(tl.float32)
+                tl.store(DHist + c, b)
+                tl.store(DHist + 6656 + c, d)
+                tl.store(DHist + 13312 + c, x)
         else:
             tl.store(Raw + q * 6656 + c, x)
         if Dyn:
@@ -80,6 +96,7 @@ def conv(x, weight, off, nv, hist, raw, dhist, dynamic=None):
         nv,
         len(x) - nv,
         dynamic is not None,
+        dhist is not None and dhist.ndim == 1,
         num_warps=1,
     )
     return y

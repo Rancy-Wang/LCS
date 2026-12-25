@@ -8,7 +8,7 @@ from lcs.models.inkling2 import EOS, PAD
 def signals(r, policy):
     if r == 3 and policy in ("late", "late_tail"):
         return (2,)
-    if policy == "df":
+    if policy in ("df", "sibling", "frontier"):
         return (r,)
     if policy == "dense":
         return tuple(range(1, r))

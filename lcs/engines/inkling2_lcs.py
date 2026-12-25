@@ -252,6 +252,11 @@ class LCS(Engine):
                 self.snapshot.kv[18:].copy_(self.early.kv[18:])
                 hist = fresh
                 base, chain, size = b, root.expand_as(cols), self.one
+        self.finish(width, pred[:W], saved, pivot)
+
+    def finish(self, width, pred, saved, pivot):
+        W = len(pred)
+        cols = self.cols
         self.mark("commit")
         n, root, edge = accept(
             self.tokens, width, pred[:W].expand_as(cols), cols, self.remaining

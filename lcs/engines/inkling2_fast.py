@@ -156,9 +156,9 @@ def grouped(x, lw, ids, weights, splits, tensor=False):
         and weights.is_contiguous()
         and splits in (1, 2, 4, 8)
     )
-    job = ids.new_empty((rows * 8, 11))
+    job = ids.new_empty((rows * 8, 10))
     tmp = weights.new_empty((splits, rows * 8, 2304))
-    act = x.new_empty((rows * 8, 1152))
+    act = x.new_empty((rows * 8, 1052))
     y = torch.empty_like(x)
     invoke(
         kernels().experts,

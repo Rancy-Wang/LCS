@@ -37,3 +37,18 @@ def test_wide_recovery_and_stops():
                 tokens, torch.tensor([width]), pred, cols, torch.tensor([width])
             )
             assert count == accepted and root == EOS
+
+
+def test_sibling_requires_correct_rejection_edge_and_anchor():
+    cols = torch.arange(8)
+    path = cols + 34
+    for b in range(1, 8):
+        for seed in (808, 809):
+            for count in range(1, 9):
+                branch = (torch.tensor([b]), cols + seed, torch.tensor([2]))
+                out, width, who = recover(
+                    path, torch.tensor([count]), torch.tensor([808]), [branch], cols
+                )
+                use = b == count and seed == 808
+                assert (width.item(), who.item()) == ((2, 0) if use else (1, -1))
+                assert out[0] == 808 and out[1] == (809 if use else 0)

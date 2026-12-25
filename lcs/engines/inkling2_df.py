@@ -161,7 +161,9 @@ def _attention(Q, K, V, CK, CV, L, O, M, D, NS: tl.constexpr, B: tl.constexpr):
 
 
 @triton.jit
-def _walk(Tokens, Known, Ids, Unary, Hp, Prev, Next, Output):
+def _walk(
+    Tokens, Known, Ids, Unary, Hp, Prev, Next, Output, Alternative, W: tl.constexpr
+):
     # Conditional transition, following the actual predecessor (which can
     # be outside the shortlist if it came from a recovered LCS branch).
     k = tl.arange(0, 16)
@@ -169,6 +171,10 @@ def _walk(Tokens, Known, Ids, Unary, Hp, Prev, Next, Output):
     last = tl.load(Tokens)
     known = tl.load(Known)
     tl.store(Output, last)
+    survival = 0.0
+    best = -float("inf")
+    root = last
+    base = known
     for j in range(7):
         ids = tl.load(Ids + j * 16 + k)
         hp = tl.load(Hp + j * 256 + d)
@@ -178,11 +184,27 @@ def _walk(Tokens, Known, Ids, Unary, Hp, Prev, Next, Output):
         b = tl.load(Next + ids[:, None] * 256 + d[None, :])
         edge = tl.sum(a[None, :].to(tl.float32) * b.to(tl.float32), 1).to(tl.bfloat16)
         scores = tl.load(Unary + j * 16 + k).to(tl.float32) + edge.to(tl.float32)
-        win = tl.argmax(tanh(scores / 30.0) * 30.0, 0)
+        scores = tanh(scores / 30.0) * 30.0
+        win = tl.argmax(scores, 0)
         last = tl.where(
             j + 1 < known, tl.load(Tokens + j + 1), tl.load(Ids + j * 16 + win)
         )
         tl.store(Output + j + 1, last)
+        if W > 0:
+            # Rank first-error alternatives by the probability of reaching
+            # this edge and taking the best *different* successor.
+            high = tl.max(scores, 0)
+            logz = high + tl.log(tl.sum(tl.exp(scores - high), 0))
+            other = tl.where(ids != last, scores, -float("inf"))
+            score = survival + tl.max(other, 0) - logz
+            take = (j + 1 < W) & (score > best)
+            base = tl.where(take, (j + 1).to(tl.int64), base)
+            root = tl.where(take, tl.load(Ids + j * 16 + tl.argmax(other, 0)), root)
+            best = tl.where(take, score, best)
+            survival += high - logz
+    if W > 0:
+        tl.store(Alternative, base)
+        tl.store(Alternative + 1, root)
 
 
 class Drafter:
@@ -301,7 +323,7 @@ class Drafter:
             )
         return addnorm(h, sd["norm.weight"], r)[0]
 
-    def draft(self, tokens, known, cache, length, mark):
+    def draft(self, tokens, known, cache, length, mark, alternative=None):
         sd = self.sd
         mask = F.pad(tokens, (0, 8 - len(tokens)), value=200056)
         seed = torch.where(self.offset < known, mask, 200056)
@@ -322,5 +344,7 @@ class Drafter:
             sd["candidate_selector.predecessor_codebook"],
             sd["candidate_selector.successor_codebook"],
             out,
+            alternative if alternative is not None else out,
+            len(tokens) if alternative is not None else 0,
         )
         return out

@@ -34,15 +34,26 @@ class FastDFlash2(FastLCS):
     def step(self):
         self.phase = "df"
         self.mark("seed")
+        alt = self.tokens.new_empty(2) if self.policy == "sibling" else None
         block = self.df.draft(
-            self.tokens, self.width, self.context, self.cache.length, self.mark
+            self.tokens, self.width, self.context, self.cache.length, self.mark, alt
         )
         proposed = block[: self.slots]
         if self.intervene:
             proposed = torch.where(self.override >= 0, self.override, proposed)
         self.tokens.copy_(proposed)
         self.width.fill_(self.slots)
-        super().step()
+        if self.policy in ("sibling", "frontier"):
+            if alt is None:
+                base, seed = self.one * self.slots, block[self.slots : self.slots + 1]
+            else:
+                base, seed = alt[:1], alt[1:]
+            if self.intervene:
+                base = torch.where(self.forced[:1] >= 0, self.one, base)
+                seed = torch.where(self.forced[:1] >= 0, self.forced[:1], seed)
+            self.fork(base, seed)
+        else:
+            super().step()
 
     def before_publish(self, n):
         self.phase = "context"
@@ -91,5 +102,77 @@ class FastLCSH(FastDFlash2):
     """Recover the longest legal LCS head, then condition DFlash2 on it."""
 
     def __init__(self, w, drafter, *, policy="late", **kw):
-        assert policy in ("tail", "single", "sparse", "late", "late_tail")
+        assert policy in (
+            "tail",
+            "single",
+            "sparse",
+            "late",
+            "late_tail",
+            "sibling",
+            "frontier",
+        )
+        if policy == "frontier":
+            assert kw.get("width", 8) < 8
         super().__init__(w, drafter, policy=policy, **kw)
+
+    def fork(self, base, seed):
+        """Piggyback one alternative through P1 and the shared coda.
+
+        The extra row is never a target row. Its absolute position and the
+        prefix of V it may read both end at base. The middle passes run on
+        V alone. There are no extra layer visits or early LM-head launches.
+        """
+        from torch.nn.functional import embedding
+
+        from .inkling2_lcs import merge, slice_state
+
+        W = self.slots
+        width = self.width.minimum(self.remaining).clamp_min(1)
+        self.current_width = width
+        pos = self.cache.length + self.cols
+        valid = self.cols < width
+        where = torch.cat([pos, self.cache.length + base])
+        active = torch.cat([valid, self.valid])
+        offset = self.one - 1
+
+        def spec(s):
+            return (
+                base,
+                self.draft.kv[s],
+                base,
+                self.cache.kv[s],
+                self.tail.kv[s],
+                offset,
+            )
+
+        def mixed(phase, start, count, h):
+            return self.stages(
+                phase,
+                start,
+                count,
+                h,
+                where,
+                W,
+                active,
+                self.tail,
+                branch=lambda j: spec(start + j),
+            )
+
+        inp = embedding(torch.cat([self.tokens, seed]), self.w.embed_w)
+        pre = mixed("prelude", 0, 6, (inp, ()))
+        first = mixed("core1", 6, 12, pre)
+        shadow = first[0][-1:], tuple(x[-1:] for x in first[1])
+        pre = slice_state(pre, W)
+        prev = slice_state(first, W)
+        for r in (2, 3):
+            prev = self.stages(
+                f"core{r}", self.layout.core(r), 12, pre, pos, W, valid, self.tail, prev
+            )
+        out = mixed("target", 18, 6, merge(prev, shadow))
+        logits = self.head(out)
+        self.logits = logits[:W]
+        pred = logits.argmax(-1)
+        # The alternative is a sibling at base (or a next root). It cannot
+        # overlap any later accepted input. Recovery checks ancestry too.
+        chain = torch.cat([seed, pred[-1:], self.cols[2:]])
+        self.finish(width, pred[:W], [(base, chain, self.one + 1)], offset)
