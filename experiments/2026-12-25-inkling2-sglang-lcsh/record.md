@@ -23,3 +23,17 @@ lcs/engines/inkling2_{fast,online,lcs,prefill,df*,hybrid*} 的 Python/CUDA 代�
 
 ### 候选 1/10，修改前
 实现独立上游准入、原生 Engine 启动及单请求计时入口，跟踪子进程，先测实际配置能否工作，错误按原文留档。
+
+候选 1 的本地检查和推送、A12 fast-forward 均退出 0，22 tests，535117bf9395d74177d0494f34d670253b6d38d8。uv pip install -r "$U/python/pyproject.toml" 与 SGLANG_BUILD_RUST_EXTS=none 的 editable --no-deps 装入独立 venv，退出 0，完整 freeze 在 $RUN/sg-freeze.txt。仅上游进程使用独立 compat 580.126.20 与 CUDA 13.4 库。$V/bin/python -Bu benchmarks/bench_inkling2_upstream.py --upstream "$U" --gpu 7 --uuid "$UUID" --output "$RUN/r1-sg-auto" 默认配置退出 247（子进程 -9），worker.log 在模型权重加载完成后 swizzle_nvfp4_scales 遇 SM80 ValueError，GPU 退回 0 MiB。显式后端复核沿用同一份代码。
+
+### 候选 2/10，修改前
+
+扩展 8 验证行和第 9 个草稿行、分块 GQA、增量 context、固定 8 槽的五层 DFlash2、融合条件 selector，接入整图验证和真实归属的 LCS 头，增加独立非评测探针及拒绝测试。先测完整路径和组件，按证据优化。
+
+候选 1 显式后端补录。同参数加 --backend fa4，r1-sg-fa4，退出 247。首次两个环境出现开发头缺失，独立 apt-get download libpython3.12-dev 后 dpkg-deb -x 到 $RUN/headers，CPATH 仅给隔离进程，再测 --backend triton --eager，r1-sg-triton 退出 247，无编译报错，三次同一 ValueError，gpu_guard 均无外来进程，GPU 归零。Inkling 模型 CUDA 前向另有 FA4 要求。
+
+候选 2 本地格式化通过，ruff check --select F,I --fix 退出 1，事件回调闭包里引用随后被 del 的引擎触发 F821。本轮未提交，未执行 GPU，代码保留至下一候选。
+
+### 候选 3/10，修改前
+
+显式释放事件回调所用对象，重跑静态检查和测试。上卡先测非评测的 5/8 行宽、P1/P2 草稿、稀疏和尾槽早读，建立优化前的组件基准。

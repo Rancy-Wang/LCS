@@ -35,9 +35,10 @@ def _partial(
     h, s = tl.program_id(0), tl.program_id(1)
     d = tl.arange(0, 128)
     i = tl.arange(0, 16)
-    row = i // 3
+    row = tl.program_id(2) * 5 + i // 3
+    active = (row < T) & (i < 15)
     head = h * 3 + i % 3
-    p = tl.load(Pos + row, row < T, 0)
+    p = tl.load(Pos + row, active, 0)
     length = tl.load(L)
     if Spec:
         end = tl.load(Pos) + 1
@@ -49,10 +50,10 @@ def _partial(
     lo = tl.maximum(first - 1023, 0) if Local else 0
     q = tl.load(
         Q + (24 * row[:, None] + head[:, None]) * 128 + d[None, :],
-        row[:, None] < T,
+        active[:, None],
         0.0,
     )
-    sink = tl.load(Sink + row * 24 + head, row < T, 0.0).to(tl.float32)
+    sink = tl.load(Sink + row * 24 + head, active, 0.0).to(tl.float32)
     # A single sink term, denominator only, in partition zero.
     m = tl.where(s == 0, sink, -float("inf"))
     l = tl.full((16,), 0.0, tl.float32) + (s == 0).to(tl.float32)
@@ -67,7 +68,7 @@ def _partial(
         k = _source(KC, KT, KD, L, Base, keys, h, d, Local, Spec)
         v = _source(VC, VT, VD, L, Base, keys, h, d, Local, Spec)
         dist = p[:, None] - n[None, :]
-        mask = (row[:, None] < width) & ok[None, :] & (dist >= 0)
+        mask = active[:, None] & (row[:, None] < width) & ok[None, :] & (dist >= 0)
         if Local:
             mask = mask & (dist < 1024)
         bias = tl.load(
@@ -89,9 +90,9 @@ def _partial(
         acc = acc * alpha[:, None] + tl.dot(prob.to(tl.bfloat16), v)
         m = nm
     off = (row * 24 + head) * NS + s
-    tl.store(Max + off, m, row < T)
-    tl.store(Den + off, l, row < T)
-    tl.store(O + off[:, None] * 128 + d[None, :], acc, row[:, None] < T)
+    tl.store(Max + off, m, active)
+    tl.store(Den + off, l, active)
+    tl.store(O + off[:, None] * 128 + d[None, :], acc, active[:, None])
 
 
 @triton.jit
@@ -113,7 +114,7 @@ def online(q, rel, sink, cache, ver, pos, length, width, local, branch=None, ns=
     # different committed KV pass. TailOnly intentionally omits shadow holes.
     t = len(q)
     assert (
-        1 <= t <= 5
+        1 <= t <= 8
         and q.is_contiguous()
         and rel.is_contiguous()
         and sink.is_contiguous()
@@ -127,7 +128,7 @@ def online(q, rel, sink, cache, ver, pos, length, width, local, branch=None, ns=
     m = o.new_empty((t * 24, ns))
     l = torch.empty_like(m)
     y = q.new_empty((t, 3072))
-    _partial[(8, ns)](
+    _partial[(8, ns, (t + 4) // 5)](
         q,
         rel,
         sink,

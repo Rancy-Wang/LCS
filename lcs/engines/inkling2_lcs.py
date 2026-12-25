@@ -20,7 +20,14 @@ def merge(v, d):
 
 class LCS(Engine):
     def __init__(
-        self, w, policy="sparse", dec_k=1, poison=False, intervene=False, **kw
+        self,
+        w,
+        policy="sparse",
+        dec_k=1,
+        poison=False,
+        intervene=False,
+        verify_width=None,
+        **kw,
     ):
         super().__init__(w, **kw)
         self.policy = policy
@@ -29,10 +36,12 @@ class LCS(Engine):
         self.dec_k = dec_k
         self.poison = poison
         self.intervene = intervene
-        self.tail = Tail(len(self.cache.kv), self.r, self.device)
-        self.early = Tail(24, self.r, self.device)
-        self.snapshot = Tail(24, self.r, self.device)
-        self.draft = Tail(24, self.r, self.device)
+        capacity = self.r if verify_width is None else verify_width
+        assert self.r <= capacity <= 8
+        self.tail = Tail(len(self.cache.kv), capacity, self.device)
+        self.early = Tail(24, capacity, self.device)
+        self.snapshot = Tail(24, capacity, self.device)
+        self.draft = Tail(24, capacity, self.device)
         for field in ("kv", "raw"):
             assert (
                 len(
@@ -43,7 +52,7 @@ class LCS(Engine):
                 )
                 == 4
             )
-        self.cols = torch.arange(self.r, device=self.device)
+        self.cols = torch.arange(capacity, device=self.device)
         self.three = torch.arange(3, device=self.device)
         self.width = self.one.clone()
         self.remaining = self.one.clone()
@@ -80,7 +89,7 @@ class LCS(Engine):
         size = base = chain = hist = None
         saved = []
         pivot = self.one * 0
-        tailonly = self.policy == "tail"
+        tailonly = self.policy in ("tail", "late_tail")
         start = self.signals[0]
 
         def history(b, early):
@@ -215,7 +224,8 @@ class LCS(Engine):
                 size = size + 1
             if r == R:
                 self.logits = logits[:W]
-                saved.append((base, chain, size))
+                if draft:
+                    saved.append((base, chain, size))
                 break
             if r not in self.signals:
                 continue
@@ -255,11 +265,15 @@ class LCS(Engine):
             for a in (self.draft, self.early, self.snapshot):
                 a.kv.fill_(float("nan"))
                 a.raw.fill_(float("nan"))
+        self.before_publish(n)
         self.cache.publish(self.tail, n)
         self.output = torch.cat([n, width, edge, owner, pivot, w, pred[:W]])
         self.width.copy_(w)
         self.tokens.copy_(tokens)
         self.remaining.sub_(n)
+
+    def before_publish(self, n):
+        pass
 
     def read(self, stats=None):
         n, width, edge, owner, pivot, next_w, *pred = self.output.tolist()
@@ -268,7 +282,7 @@ class LCS(Engine):
         if self.segmented:
             self.host_length += n - 1
         if self.det:
-            assert 1 <= n <= width <= self.r
+            assert 1 <= n <= width <= len(self.tokens)
             assert pred[:n] == self.logits[:n].argmax(-1).tolist()
             assert torch.isfinite(self.logits[:n]).all()
             assert int(self.tokens[0]) == pred[n - 1]

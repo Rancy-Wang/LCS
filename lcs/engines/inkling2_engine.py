@@ -421,7 +421,7 @@ class Engine:
 
         torch.cuda.synchronize()
         start = time.perf_counter()
-        pf = prefill(self.w, ids)
+        pf = prefill(self.w, ids, features=getattr(self, "taps", None) is not None)
         self.start(pf, budget)
         result = [int(self.tokens[0])]
         torch.cuda.synchronize()

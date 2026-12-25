@@ -91,7 +91,7 @@ def mix_rows(blocks, h, q):
 
 @lru_cache(maxsize=24)
 def extend(device, n):
-    return torch.arange(8, device=device).clamp_max(n - 1)
+    return torch.arange(8 if n <= 8 else 16, device=device).clamp_max(n - 1)
 
 
 def mat(x, w, aligned):
@@ -103,7 +103,7 @@ def mat(x, w, aligned):
             and w.is_contiguous()
             and x.dtype == w.dtype == torch.bfloat16
         )
-        assert w.size(1) == x.size(1) and w.size(1) in (2304, 3072) and 1 <= len(x) <= 6
+        assert w.size(1) == x.size(1) and w.size(1) in (2304, 3072) and 1 <= len(x) <= 9
         y = x.new_empty((len(x), len(w)))
         invoke(kernels().dense_batch, x, w, y, len(x), len(w), w.size(1))
         return y
@@ -149,14 +149,14 @@ def route(logits, bias, valid):
 
 def grouped(x, lw, ids, weights, splits, tensor=False):
     rows = len(x)
-    assert x.is_contiguous() and x.dtype == torch.bfloat16 and 1 <= rows <= 6
+    assert x.is_contiguous() and x.dtype == torch.bfloat16 and 1 <= rows <= 9
     assert ids.dtype == torch.int32 and ids.is_contiguous() and ids.shape == (rows, 8)
     assert (
         weights.dtype == torch.float32
         and weights.is_contiguous()
         and splits in (1, 2, 4, 8)
     )
-    job = ids.new_empty((rows * 8, 8))
+    job = ids.new_empty((rows * 8, 11))
     tmp = weights.new_empty((splits, rows * 8, 2304))
     act = x.new_empty((rows * 8, 1152))
     y = torch.empty_like(x)
@@ -190,6 +190,7 @@ class FastEngine(Engine):
         self.slots = 1
         self.bucket = 1
         self.graphs = {}
+        self.taps = None
         self.current_width = self.one
         prepare(w)
         kernels()
@@ -198,6 +199,8 @@ class FastEngine(Engine):
         self, phase, start, n, state, pos, nv, valid, tail, prev=None, branch=None
     ):
         self.phase = phase
+        if self.taps is not None and phase == "prelude":
+            self.taps.clear()
         h, blocks = state
         if prev is not None:
             self.mark("message")
@@ -211,6 +214,8 @@ class FastEngine(Engine):
         return h, blocks
 
     def layer(self, s, h, blocks, msg, pos, nv, valid, tail, branch=None):
+        if self.taps is not None and nv and s in (5, 29, 47):
+            self.taps.append(h[:nv])
         lw = self.w.layers[self.layout.physical[s]]
         ops = self.fusion
         t = len(h)
@@ -332,6 +337,8 @@ class FastEngine(Engine):
         h, blocks = state
         z = mix_rows(blocks, h, self.w.final_res_q)[0]
         x = self.fusion.norm(z, self.w.final_norm_w)
+        if self.taps is not None and self.phase == "target":
+            self.taps.append(x[: self.slots])
         return 30 * torch.tanh(mat(x, self.w.lm_head_w, self.aligned).float() / 30)
 
     def start(self, pf, budget):

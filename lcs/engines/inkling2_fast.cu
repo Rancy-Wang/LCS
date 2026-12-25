@@ -112,10 +112,10 @@ extern "C" void gate_norm(cudaStream_t s,const float* x,const float* m,const flo
 
 // One compact job per distinct expert. Assignment indices are t*8 + rank
 // in expert-ID order. No padded token matrices or host histogram.
-struct Job { int expert, n, ids[6]; };
+struct Job { int expert, n, ids[9]; };
 __global__ void schedule(const int* ids,Job* jobs,int n){
     int i=threadIdx.x;
-    __shared__ int shared[48];
+    __shared__ int shared[72];
     if(i<n) shared[i]=ids[i];
     __syncthreads();
     if(i>=n)return;
@@ -172,7 +172,7 @@ __global__ void project(const bf* A,const bf* x,const int* ids,const Job* jobs,f
     // Only the owner of this expert has a nonzero count.
     const bf* w=A+e*H*K;
     #define ROWS(m) case m: tile<m,K,Up>(w,x,out,j.ids,pairs);break
-    switch(j.n){ROWS(1); ROWS(2); ROWS(3); ROWS(4); ROWS(5); ROWS(6);}
+    switch(j.n){ROWS(1); ROWS(2); ROWS(3); ROWS(4); ROWS(5); ROWS(6); ROWS(7); ROWS(8); ROWS(9);}
 }
 
 
@@ -219,7 +219,10 @@ __global__ void tensor_project(const bf* A,const bf* x,const int* ids,const Job*
         mma_tile<K,Up,true>(A+e*H*K,x,out,nullptr,1,pairs);
     }else{
         int n=jobs[i].n;
-        if(n)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids,n,pairs);
+        if(n)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids,min(n,8),pairs);
+        // Only an expert shared by all eight verification rows AND the
+        // speculative row needs a second 16x8 tile.
+        if(n>8)mma_tile<K,Up,false>(A+e*H*K,x,out,jobs[i].ids+8,1,pairs);
     }
 }
 
@@ -251,7 +254,7 @@ __global__ void dense_warp(const bf* x,const bf* w,bf* y,int n){
 extern "C" void dense_batch(cudaStream_t s,const bf* x,const bf* w,bf* y,int m,int n,int k){
     #define DENSE(t) if(m==t){if(k==2304) dense_warp<t,2304><<<(n+3)/4,128,0,s>>>(x,w,y,n); \
                   else dense_warp<t,3072><<<(n+3)/4,128,0,s>>>(x,w,y,n);}
-    DENSE(1); DENSE(2); DENSE(3); DENSE(4); DENSE(5); DENSE(6);
+    DENSE(1); DENSE(2); DENSE(3); DENSE(4); DENSE(5); DENSE(6); DENSE(7); DENSE(8); DENSE(9);
 }
 
 __device__ __forceinline__ float merge(const float* p,int i,int stride,int splits){
@@ -288,7 +291,7 @@ extern "C" void experts(cudaStream_t s,const bf* x,const bf* gu,const bf* down,
     int pairs=8*rows;
     if(rows>1){
         cudaMemsetAsync(jobs,0,sizeof(Job)*pairs,s);
-        schedule<<<1,64,0,s>>>(ids,jobs,pairs);
+        schedule<<<1,96,0,s>>>(ids,jobs,pairs);
     }
     dim3 grid(36,pairs,splits);
     if(!tensor) project<2304,true><<<grid,128,0,s>>>(gu,x,ids,jobs,temp,pairs);

@@ -42,7 +42,8 @@ def causal(q, k, v, rel, sink, d, sliding):
 
 
 @torch.inference_mode()
-def prefill(w, prompt_ids, trace=None):
+def prefill(w, prompt_ids, trace=None, *, features=False):
+    taps = []
     L = len(prompt_ids)
     dev = w.device
     kw = dict(device=dev, dtype=torch.bfloat16)
@@ -68,6 +69,8 @@ def prefill(w, prompt_ids, trace=None):
     def run(s, state, msg=None):
         lw = w.layers[w.layout.physical[s]]
         h, blocks = state
+        if features and s in (5, 29, 47):
+            taps.append(h)
 
         def save(key, x):
             if trace is not None:
@@ -160,7 +163,13 @@ def prefill(w, prompt_ids, trace=None):
     for s in range(18, 24):
         state = run(s, state)
     y = block_mix(state[1], state[0], w.final_res_q)[0]
-    logits = F.linear(rms(y, w.final_norm_w)[-1:].bfloat16(), w.lm_head_w).float()
+    last = rms(y, w.final_norm_w).bfloat16()
+    logits = F.linear(last[-1:], w.lm_head_w).float()
     return dict(
-        length=L, logits=30 * torch.tanh(logits / 30), kv=kv, conv=hist, layout=w.layout
+        taps=torch.cat([*taps, last], dim=-1) if features else None,
+        length=L,
+        logits=30 * torch.tanh(logits / 30),
+        kv=kv,
+        conv=hist,
+        layout=w.layout,
     )
