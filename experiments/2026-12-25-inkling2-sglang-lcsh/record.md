@@ -47,3 +47,9 @@ lcs/engines/inkling2_{fast,online,lcs,prefill,df*,hybrid*} 的 Python/CUDA 代�
 候选 3 补录，r3-probe-c 退出 0，gpu_guard external=[]，monitor_error=null，峰值 51.53 GiB reserved。独立 PROMPTS[2] 的 96 decode token 在 6 个策略全匹配 AR。DF8 / late8 / DF5 / late_tail5 / tail8 / sparse8 无插桩分别 27.76 / 33.56 / 23.92 / 28.18 / 35.78 / 39.53 ms/cycle；gamma 5.65 / 5.05 / 4.17 / 3.69 / 5.33 / 5.33。DF8 事件版 MoE 15.46 ms，残差 5.19，DF 1.55（其中 unembed 0.59、selector 0.12）；late8 另有 3.91 early、1.74 draft_pre。任务退出后同卡被其他作业使用。
 
 候选 4 采用两种低成本 LCS 分支。用 DFlash2 条件分布给出的高概率备选纠正锚点，或下一个未验证的槽位做锚点，沿真实前缀合批运行额外一行 Prelude、Core1 和终端 Coda。共享矩阵运算，私有 KV 和卷积历史，只有位置及锚点二者都被最终全深度确认才进入下一轮。独立对照保留 P1、P2、Archive 和完整草拟器。
+
+候选 4 本地 ruff、pytest 25 项、diff、push 和远端 fast-forward 退出 0，2cabd6f3226168da62c98be40226da8e0a761803。A12 以 CUDA_VISIBLE_DEVICES 置空、triton.compile(ASTSource, target=GPUTarget("cuda",80,32)) 离线编译带备选路径的 _walk、_conv 和 nvcc kernels()，退出 0，见 offline-4.log。14:13 UTC A10/A11/A12 全部繁忙，A13 0 号有常驻计算进程，保持准入，不在忙卡试验。
+
+### 候选 5/10，修改前
+
+加入纯 CPU 汇总脚本，核查原始序列、停止位置、题号、GPU UUID、轮次、交替顺序和累计时间，输出小型 summary.json 与 pairs.csv。推理与验收代码沿用 2cabd6f，等待空卡时进行结果校验器的合成数据单测。

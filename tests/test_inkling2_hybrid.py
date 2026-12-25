@@ -52,3 +52,35 @@ def test_sibling_requires_correct_rejection_edge_and_anchor():
                 use = b == count and seed == 808
                 assert (width.item(), who.item()) == ((2, 0) if use else (1, -1))
                 assert out[0] == 808 and out[1] == (809 if use else 0)
+
+
+def test_symmetric_totals_count_the_prefill_token_once():
+    from benchmarks.summarize_inkling2_hybrid import compare
+
+    rows = []
+    for dec in [1.0, 3.0]:
+        for s in "ALDH":
+            turn = dict(
+                emit=3,
+                width=4,
+                next_width=2,
+                archive=False,
+                head_offered=int(s == "H"),
+                head_hits=int(s == "H"),
+                tail_hits={"D": 2, "H": 1}.get(s, 0),
+            )
+            seconds = dec if s == "A" else dec / 2.0
+            rows.append(
+                dict(
+                    n=4,
+                    side=s,
+                    decode=seconds,
+                    prefill=0.5,
+                    e2e=seconds + 0.5,
+                    cycles=[] if s == "A" else [turn],
+                )
+            )
+    v = compare(rows)
+    assert v["A"]["decode_tps"] == 1.5 and v["A"]["e2e_tps"] == 1.6
+    assert v["H"]["head_share"] == 0.5 and v["H"]["decode_vs_A"] == 2.0
+    assert v["D"]["gamma"] == 3 and v["H"]["e2e_vs_D"] == 1.0
