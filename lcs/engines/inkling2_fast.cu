@@ -113,6 +113,7 @@ extern "C" void gate_norm(cudaStream_t s,const float* x,const float* m,const flo
 // One compact job per distinct expert. Assignment indices are t*8 + rank
 // in expert-ID order. No padded token matrices or host histogram.
 struct Job { int expert, n, ids[8]; };
+static_assert(sizeof(Job)==10*sizeof(int), "update the Python job allocator");
 __global__ void schedule(const int* ids,Job* jobs,int n){
     int i=threadIdx.x;
     __shared__ int shared[72];

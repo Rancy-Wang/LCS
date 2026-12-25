@@ -249,11 +249,12 @@ def work(a, w, tok, dest):
     if a.stage == "probe":
         probe_set(w, df, tok, dest)
     elif a.stage in ("all", "check"):
-        from inkling2_hybrid_checks import poison
+        from inkling2_hybrid_checks import poison, wide_moe
         from inkling2_hybrid_eval import evaluate
         from inkling2_opt_checks import rollback
 
         free()
+        wide_moe(w, CFG)
         poison(w, df, tok, dest, make, dict(policy="sibling", width=8), "H")
         free()
         poison(w, df, tok, dest, make, dict(policy="df", width=8), "D")

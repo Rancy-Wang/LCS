@@ -53,3 +53,13 @@ lcs/engines/inkling2_{fast,online,lcs,prefill,df*,hybrid*} 的 Python/CUDA 代�
 ### 候选 5/10，修改前
 
 加入纯 CPU 汇总脚本，核查原始序列、停止位置、题号、GPU UUID、轮次、交替顺序和累计时间，输出小型 summary.json 与 pairs.csv。推理与验收代码沿用 2cabd6f，等待空卡时进行结果校验器的合成数据单测。
+
+候选 5 本地 ruff、pytest 26 项、diff 和 Git 同步退出 0，提交 c2f312d60c97f35dd49abeb3a7a0c84af1383123。上游独立环境 CUDA_VISIBLE_DEVICES 置空检查 `getattr(transformers, "Inkling2LoopForConditionalGeneration", None)` 返回 None。14:40 UTC 四机各 8 卡均仍有计算进程。待空卡后按原候选执行 $B all。
+
+14:51:31 UTC 按 A10 > A11 > A12 > A13 复核，A10 空出 8 卡，选择 GPU 7，NVIDIA A100-SXM4-80GB SM80，GPU-e6c98e24-0316-204b-2aa5-a657d5b7a113，进程为空，利用率和显存均为 0，驱动 570.195.03，nvcc 12.8.93。主机可用 1.9 TiB，swap 已用 8 GiB，NFS 余 1.1 TiB，独立 TMPDIR=/dev/shm/inklh-ruoxi07.wIUwkR4Q。X5 跳转复用 A10 session 14059，共享的 /homes/ruoxi07/repo/LCS 已为 c2f312d，test 干净。启动 $B all，JOB=r5-a10-all。A12 的单例探针不参与配对。
+
+候选 4/5 共同的 GPU 验证失败。r5-a10-all 在首个 sibling 测试触发 CUDA illegal memory access（退出 1）。对比 182857d 确定修改 Job 大小时误将中间激活分配宽度从 1152 改为了 1052。r5-a10-debug 的 CUDA_LAUNCH_BLOCKING=1 $B check 在加载期间发现上述错误后，仅向本次 pid.json 所标明且命令行一致的 worker 836629 发 TERM，worker -15，父进程 1，显存回到 0；未使用任何输出。
+
+### 候选 6/10，修改前
+
+按 down_w 的 K 维分配激活，以形状和 C++ static_assert 固定 ABI；增加九行全部同路由且逐行值不同的 GPU 差分，先核对对应的单行 Tensor Core 输出，再执行全验收。

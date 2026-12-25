@@ -156,9 +156,13 @@ def grouped(x, lw, ids, weights, splits, tensor=False):
         and weights.is_contiguous()
         and splits in (1, 2, 4, 8)
     )
-    job = ids.new_empty((rows * 8, 10))
-    tmp = weights.new_empty((splits, rows * 8, 2304))
-    act = x.new_empty((rows * 8, 1052))
+    pairs = ids.numel()
+    hidden, intermediate = lw.down_w.shape[-2:]
+    assert (hidden, intermediate) == (2304, 1152) and x.shape[1] == hidden
+    assert lw.gate_up_w.shape == (128, 2 * intermediate, hidden)
+    job = ids.new_empty((pairs, 10))
+    tmp = weights.new_empty((splits, pairs, hidden))
+    act = x.new_empty((pairs, intermediate))
     y = torch.empty_like(x)
     invoke(
         kernels().experts,

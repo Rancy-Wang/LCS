@@ -142,3 +142,25 @@ def poison(w, df, tok, dest, make, rule, side):
             print("poison", side, rule, size, forced, len(seq), len(stats), flush=True)
     if rule.get("policy") == "sparse":
         assert any(s["archive"] for row in rows for s in row["cycles"])
+
+
+def wide_moe(w, cfg):
+    """Force all eight experts to receive nine distinct inputs."""
+    import torch
+
+    from lcs.engines.inkling2_fast import grouped
+
+    ids = torch.arange(8, device=w.device, dtype=torch.int32).repeat(9, 1)
+    x = torch.randn((9, 2304), device=w.device, dtype=torch.bfloat16)
+    weights = torch.rand((9, 8), device=w.device)
+
+    def project(i):
+        return grouped(
+            x[i], w.layers[0], ids[i], weights[i], cfg["splits"], cfg["tensor"]
+        )
+
+    target = torch.cat([project(slice(i, i + 1)) for i in range(9)])
+    assert torch.isfinite(target).all()
+    for rows in range(2, 10):
+        assert torch.equal(target[:rows], project(slice(rows))), rows
+    print("wide MoE 2..9 OK", flush=True)
