@@ -75,3 +75,23 @@
 ### 候选 2/10，修改前
 假设：在 `benchmarks/check_inkling2.py` 的 `reference()` 复用分支中，当 `used["gpu"] != current["gpu"]` 时改为校验两侧 `before.json` 的 GPU 型号一致（同为 `NVIDIA A100-SXM4-80GB`，其余 `model/cfg/R/layout/template/ids` 校验不变），即可在 A12 GPU 7 复用既有 A100 HF eager 参考并一次通过 `mini3,var3` 的 `verify → calibrate → quick → summarize`。
 范围：`benchmarks/check_inkling2.py`、`tests/test_inkling2_opt.py` 与本记录（`lcs/` 仍为零改动）。
+
+### 候选 2/10，验证后
+- 提交：`2bfd28634b336dfb6d7ecd0a46c4e07a068f7404`（`LCS/test`，`lcs/` 与 `1161dfd37b567e0a3e0c4fe37ac8bf3f185b98e4` 逐字节一致）。
+- 硬件与环境：A12（`a12.mit.edu`）GPU 7 `NVIDIA A100-SXM4-80GB`（`UUID: GPU-dd758a5b-7f25-6e0d-84cf-1f58b217f9cf`），`/homes/ruoxi07/experiments/inkling2-lcs-20261203/venv/bin/python`（Torch `2.8.0+cu128`, Triton `3.4.0`, Transformers `5.25.1`）；远端原始日志与产物目录 `/homes/ruoxi07/experiments/lcs/2026-12-25-mini-vs-varloop-a12/`。
+- 执行命令与退出码：
+  - 本地：`/opt/anaconda3/envs/myenv/bin/python -B -m pytest -q tests` → 退出码 `0`（22 passed）。
+  - A12 GPU 7：
+    1. `r1-micro`（复用于同卡同 UUID）：退出码 `0`（`pid=3551064`, `external=[]`, `end_mib=0`）。
+    2. `r2-verify --reuse .../r6-ar --dense warp --tensor --splits 4 --ns 16 --cases mini3,var3`：退出码 `0`（`pid=3580807`, `external=[]`, `end_mib=0`）。
+    3. `r2-calib --cases mini3,var3 --checks .../r2-verify`：退出码 `0`（`pid=3619883`, `external=[]`, `end_mib=0`）。
+    4. `r2-quick`：首次紧接 `r2-calib` 结束瞬间触发 `nvidia-smi` 1 秒采样窗口残余 `utilization=100%`（此时 `memory_used_mib=0`, `selected_compute_apps=""`）被准入门禁中止；未改代码，待归零（`0 MiB, 0%`）后重跑 `r2-quick2 --cases mini3,var3 --checks .../r2-verify --policy .../r2-calib` → 退出码 `0`（`pid=3661986`, `external=[]`, `end_mib=0`）。
+    5. `summarize_inkling2_opt.py ... r1-micro r2-verify r2-calib r2-quick2 .../report` → 退出码 `0`（`OK 60 7`）。
+- 核心结果（同卡 A12 GPU 7、同引擎 `FastEngine`/`FastLCS`、同深度 `R=3`、Math500 分层 5 题 `86, 35, 128, 155, 24`，`OABBAO` 两次重复，`B=1`）：
+  - **严格正确性**：`mini3` 与 `var3` 全部 10/10 题-模型对（`5 + 5`）的 `DET=1` 与 `DET=0` 优化 AR (`A`) vs 优化 LCS (`B`) greedy token ID 与 EOS 停止位置 **100% 一致（0 分歧）**；峰值预留显存 `51.33–53.94 GiB <= 70 GiB`，全程 0 外部进程干扰，结束后 GPU 7 归零（`0 MiB, 0%`）。
+  - **同引擎 AR 控制组几乎完全一致**：`mini3` 优化 AR `72.91 decode tok/s`（`13.715 ms/tok`，2K 校验 `13.961 ms/step`）vs `var3` 优化 AR `73.05 decode tok/s`（`13.690 ms/tok`，2K 校验 `13.947 ms/step`），差距仅 `0.18%`。
+  - **LCS 对比出现决定性分化**：
+    - **`mini3`（Inkling-2-Mini, `R=3`, 冻结 `tail, dec_k=0`）**：`73.83 decode tok/s` / `65.88 E2E tok/s`（`13.545 ms/tok`），相对优化 AR 仅 **`1.0125×` decode / `1.0129×` E2E**（基本打平，且最长题 Q#128 退化至 `0.878×`）；`gamma=1.892`、`w=1` 回退率 **`40.36%`**、`j=1/2` 命中率 `79.20% / 70.43%`。
+    - **`var3`（VarLoop, `R=3`, 冻结 `tail, dec_k=1`）**：`93.85 decode tok/s` / `83.46 E2E tok/s`（`10.655 ms/tok`），相对优化 AR **`1.2849×` decode / `1.2524×` E2E**（5/5 题全部加速，区间 `1.209×–1.392×`）；`gamma=2.517`、`w=1` 回退率 **`16.14%`**、`j=1/2` 命中率 `92.90% / 88.97%`。
+    - **直接同引擎 LCS 对比**：`var3` LCS 比 `mini3` LCS 快 **`1.271×`（decode） / `1.267×`（E2E）**，证明差距源自模型自身跨 loop 稳定性而非 serving engine。
+- 结论：在第 `2/10` 轮达到全部成功标准，停止迭代，整理并提交 [RESULTS.md](RESULTS.md) 及小型汇总产物（`summary.json`, `pairs.csv`, `legacy-differences.json`）至 `LCS/test`。
