@@ -65,7 +65,7 @@ def samples():
 def frozen(a, w, dest):
     source = a.policy / dest.name / "policy.json"
     cfg = json.loads(source.read_text())
-    assert cfg["R"] == w.layout.passes and cfg["ok"] and w.layout.varloop
+    assert cfg["R"] == w.layout.passes and cfg["ok"]
     dump(dest / "frozen.json", dict(source=str(source), sha=sha(source), policy=cfg))
     return dict(policy=cfg["policy"], dec_k=cfg["dec_k"])
 

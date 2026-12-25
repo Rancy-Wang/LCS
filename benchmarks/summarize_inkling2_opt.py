@@ -125,7 +125,7 @@ def profile(folder, side):
     )
 
 
-def evaluation(f, r, table, trace):
+def evaluation(f, case, r, table, trace):
     rec = {k: [] for k in "OAB"}
     diffs = {}
     controls = {k: [] for k in "OA"}
@@ -160,6 +160,7 @@ def evaluation(f, r, table, trace):
             rec[key].append(d)
             table.append(
                 dict(
+                    case=case,
                     R=r,
                     id=i,
                     level=d["level"],
@@ -189,7 +190,7 @@ def evaluation(f, r, table, trace):
                 first["O"][k] != first["A"][k] and d["evidence"][0] == d["evidence"][1]
             )
             diffs[i] = k
-            trace[f"R{r}/{i}"] = dict(position=k, **d["evidence"][0])
+            trace[f"{case}/{i}"] = dict(position=k, **d["evidence"][0])
         for row in ctrl["measurements"]:
             controls[row["side"]].append(row)
     forced = {
@@ -258,20 +259,24 @@ def report(root, micro, verify, calib, quick, out):
     meta = list(map(health, dirs))
     assert len({x["uuid"] for x in meta}) == len({x["head"] for x in meta[1:]}) == 1
     m, v, c, q = dirs
+    order = ("mini3", "var3", "var4", "var5")
+    verify_cases = [case for case in order if (v / case).is_dir()]
+    eval_cases = [case for case in order if (q / case).is_dir()]
+    assert verify_cases and eval_cases
     summary = dict(
         runs=meta,
+        cases=eval_cases,
         controls=read(m / "operators.json"),
         micro_op_us=read(m / "latency.json"),
-        verification={
-            case: validations(v / case) for case in ("mini3", "var3", "var4", "var5")
-        },
+        verification={case: validations(v / case) for case in verify_cases},
     )
     table = []
     evidence = {}
-    for r in (3, 4, 5):
-        case = f"var{r}"
+    for case in eval_cases:
+        model_info = read(v / case / "model.json")
+        r = model_info["R"]
         for src in (c, q):
-            assert read(src / case / "model.json") == read(v / case / "model.json")
+            assert read(src / case / "model.json") == model_info
             assert read(src / case / "config.json") == read(v / case / "config.json")
         rules = read(c / case / "calibration.json")
         pol = read(q / case / "frozen.json")
@@ -286,9 +291,9 @@ def report(root, micro, verify, calib, quick, out):
             frozen=pol,
             calibration=rules,
             peak_gib=[read(d / case / "peak.json") for d in (c, q)],
-            **evaluation(q / case, r, table, evidence),
+            **evaluation(q / case, case, r, table, evidence),
         )
-    assert len(table) == 90
+    assert len(table) == 30 * len(eval_cases)
     out.mkdir(parents=True, exist_ok=True)
     output(out / "summary.json", summary)
     output(out / "legacy-differences.json", evidence)

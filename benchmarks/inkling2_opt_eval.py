@@ -29,7 +29,7 @@ def checked(a, dest):
     cfg = read(src / "config.json")
     dump(dest / "config.json", cfg)
     if a.policy:
-        for case in ("var3", "var4", "var5"):
+        for case in a.cases.split(","):
             assert read(a.policy / case / "policy.json")["ok"]
         assert cfg == read(a.policy / dest.name / "config.json")
     return cfg
@@ -42,7 +42,7 @@ def calibrate(a, w, tok, dest):
     from lcs.engines.inkling2_engine import prefill
     from lcs.engines.inkling2_fast import FastEngine, FastLCS
 
-    assert w.layout.varloop and not a.policy
+    assert not a.policy
     cfg = checked(a, dest)
     prefixes = [prefill(w, template(tok, p)) for p in PROMPTS]
     ar = FastEngine(w, det=False, **cfg)

@@ -71,7 +71,7 @@ def run(a, work):
         before = gpu_snapshot(a.gpu)
         dump(root / "before.json", before)
         assert (
-            before["host"].split(".")[0] == "a10"
+            before["host"].split(".")[0] in ("a10", "a11", "a12", "a13")
             and a.uuid in before["gpu"]
             and idle_ok(before, 4)
         ), before

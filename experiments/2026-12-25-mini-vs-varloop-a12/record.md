@@ -1,0 +1,62 @@
+# A12 单卡同引擎同口径对比 Inkling-2-Mini 与 VarLoop（AR + LCS）
+
+2026-12-25 独立对比实验任务，预算 10 轮，起点 0/10。保留原 `2026-12-24-inkling2-varloop-lcs`（9/10）与 `2026-12-24-varloop-lcs-perf-opt`（5/10）记录不变。仅在 `git@github.com:Rancy-Wang/LCS.git` 的 `test` 分支开发与同步，起点 `e62d54323b911d6dc7b5f149f55ae198ea4e93f5`（推理代码与 `1161dfd37b567e0a3e0c4fe37ac8bf3f185b98e4` 完全一致）。仅使用 A12–A13 中的一张空闲 GPU（已核实 A12 全部 8 张 A100-SXM4-80GB 空闲，首选 A12 GPU0 `UUID: GPU-5a664f81-ad65-8947-c6c2-cbb7b4b50d4e`）。
+
+## 1. 修改目的
+
+在**完全相同的 serving engine**（已优化的高速整图引擎 `FastEngine` + `FastLCS`，不修改任何 `lcs/` 推理内核或模型数学实现）和**完全相同的测试 setting**（同一张 A12 A100-SXM4-80GB、`B=1`、BF16、Math500 分层 5 题 `86, 35, 128, 155, 24`、官方模板 `reasoning_effort=0.2`、Greedy、`max_new_tokens=1024`、`EOS=200006`、预热后 OABBAO 两次重复计时 + 第 86 题 16 周期算子拆解）下，严格同卡对比 **Inkling-2-Mini（固定 `R=3`）** 与 **VarLoop（`R=3` 同深度直接对照，并附 `R=4, 5`）** 在旧 AR、优化 AR 与优化 LCS 下的表现（吞吐、加速比、接受率、`w=1` 占比、算子拆解与跨版本差异）。
+
+## 2. 修改步骤
+
+仅放开运行与汇总脚本中对主机名 `a10` 和 `var3,var4,var5` 的硬编码限制（不改动 `lcs/` 下任何推理代码）：
+1. `benchmarks/inkling2_run.py`：允许 A 系列实验主机 `("a10", "a11", "a12", "a13")`；
+2. `benchmarks/bench_inkling2_opt.py`：允许 `--cases` 传入 `CASES` 中任意有效子集（含 `mini3,var3,var4,var5`）；
+3. `benchmarks/inkling2_opt_eval.py`：`checked()` 按 `a.cases` 校验冻结策略，`calibrate()` 移除 `w.layout.varloop` 限制以支持 `mini3` 同样通过非评测 3 题校准冻结最优策略；
+4. `benchmarks/bench_inkling2_math500.py`：`frozen()` 移除 `w.layout.varloop` 限制以加载 `mini3` 的冻结策略；
+5. `benchmarks/summarize_inkling2_opt.py`：按目录中实际评测的 `cases`（支持 `mini3,var3,var4,var5`）动态汇总、`pairs.csv` 增加 `case` 列以区分同为 `R=3` 的 `mini3` 与 `var3`、`legacy-differences.json` 使用 `f"{case}/{id}"` 键；
+6. `tests/test_inkling2_opt.py`：补充单元测试校验 `mini3` 策略与汇总逻辑兼容性；
+7. 本地跑 `pytest` 与 `git diff --check`，提交推送至 `LCS/test`，在 A12 fast-forward 同步后，在 A12 GPU0 依次执行 `micro` → `verify` → `calibrate` → `quick` → `summarize`。
+
+## 3. 修改范围
+
+- `benchmarks/inkling2_run.py`
+- `benchmarks/bench_inkling2_opt.py`
+- `benchmarks/inkling2_opt_eval.py`
+- `benchmarks/bench_inkling2_math500.py`
+- `benchmarks/summarize_inkling2_opt.py`
+- `tests/test_inkling2_opt.py`
+- `experiments/2026-12-25-mini-vs-varloop-a12/`（本任务记录与汇总报告）
+
+`lcs/` 推理内核与模型实现零改动；旧实验目录与 `main` 分支零改动。
+
+## 4. 预期效果与可检验的成功标准
+
+- 本地 `pytest`（原有 19 项 + 新增测试）与 `git diff --check` 全部退出码 0；
+- A12 GPU0 上 `mini3,var3,var4,var5` 四组均通过 `micro`、`verify`（HF BF16 数值核验、旧/新 AR 2K 速度、强制拒绝/Archive/SWA 环绕/NaN 毒丸与状态发布一致）、`calibrate`（非评测 3 题策略冻结且全配置与 AR 输出一致）；
+- 同卡完成 `mini3,var3,var4,var5` 四组 Math500 分层 5 题 `DET=1` + `DET=0` OABBAO 两次重复配对计时与第 86 题 16 周期算子拆解：
+  - 优化 AR 与优化 LCS 之间全部 20 组（4 模型配置 × 5 题）`DET=1` 与 `DET=0` greedy token-ID 和停止位置 100% 一致（若出现任何 `DET=0` 边界差异则如实记录首处 top-8/margin/ULP 证据，不伪标通过）；
+  - 峰值预留显存 `<= 70 GiB`，全程无外部 GPU 进程干扰，作业结束后 GPU0 显存回归 `<= 4 MiB`；
+  - 给出同卡、同引擎、同 setting 下 **Mini `R=3` vs VarLoop `R=3`（及 `R=4/5`）** 完整对比表与机理拆解。
+
+## 5. 风险
+
+- `Inkling-2-Mini`（固定 `R=3`）在 `1161dfd` 的优化引擎下尚未跑过 Math500 5 题，可能存在极低接受率或 `DET=0` 极窄 margin 边界分歧；如实保留全部正确性证据与负结果，绝不修改引擎或放宽标准掩盖。
+- A12 机器状态变化风险：每次作业均走 `gpu_guard.py` 实时监控与 UUID 绑定，发现外部进程立即中止并换 A12/A13 其他空闲卡重跑。
+- 磁盘/临时文件隔离：编译临时目录放在 `/dev/shm`，大日志与原始 JSON 留在远端 `/homes/ruoxi07/experiments/lcs/2026-12-25-mini-vs-varloop-a12/`，不入 Git。
+
+## 6. 验证计划
+
+- 环境：A12（`a12.mit.edu`，经 X5 持久 ControlMaster 跳转），GPU0 `NVIDIA A100-SXM4-80GB`（`UUID: GPU-5a664f81-ad65-8947-c6c2-cbb7b4b50d4e`），驱动 `570.195.03`，`/homes/ruoxi07/experiments/inkling2-lcs-20261203/venv/bin/python`（Torch `2.8.0+cu128`, Triton `3.4.0`, Transformers `5.25.1`, NVCC `12.8`），复用既有 HF eager 参考 `/homes/ruoxi07/experiments/lcs/2026-12-24-inkling2-varloop-lcs/r6-ar`。
+- 本地验证：`python3 -B -m pytest -q tests && git diff --check`
+- A12 执行链（同一提交 SHA，同一 GPU UUID）：
+  1. `bench_inkling2_opt.py micro --gpu 0 --uuid "$UUID" --output "$RUN/r1-micro"`
+  2. `bench_inkling2_opt.py verify --reuse "$BASELINE/r6-ar" --dense warp --tensor --splits 4 --ns 16 --cases mini3,var3,var4,var5 --gpu 0 --uuid "$UUID" --output "$RUN/r1-verify"`
+  3. `bench_inkling2_opt.py calibrate --cases mini3,var3,var4,var5 --checks "$RUN/r1-verify" --gpu 0 --uuid "$UUID" --output "$RUN/r1-calib"`
+  4. `bench_inkling2_opt.py quick --cases mini3,var3,var4,var5 --checks "$RUN/r1-verify" --policy "$RUN/r1-calib" --gpu 0 --uuid "$UUID" --output "$RUN/r1-quick"`
+  5. `summarize_inkling2_opt.py "$RUN" r1-micro r1-verify r1-calib r1-quick "$RUN/report"`
+
+---
+
+### 候选 1/10，修改前
+假设：在不改动 `lcs/` 任何推理内核与模型实现的前提下，仅解除运行/汇总脚本对 `a10` 与 `var3,var4,var5` 的硬编码限制，即可在 A12 GPU0 上用完全相同的 serving engine 与测试 setting 完成 `mini3,var3,var4,var5` 的完整校验、独立校准、5 题配对短测与算子拆解。
+范围：`benchmarks/inkling2_run.py`、`benchmarks/bench_inkling2_opt.py`、`benchmarks/inkling2_opt_eval.py`、`benchmarks/bench_inkling2_math500.py`、`benchmarks/summarize_inkling2_opt.py`、`tests/test_inkling2_opt.py` 与本记录。

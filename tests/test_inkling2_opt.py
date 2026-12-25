@@ -42,3 +42,104 @@ def test_absolute_split_tiles():
                         )
                         if local:
                             assert len(set(i % 1024 for i in keep)) == len(keep)
+
+
+def test_mini3_policy_and_host_support(tmp_path):
+    import json
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+    from bench_inkling2_math500 import frozen
+    from lcs.models.inkling2 import Layout
+
+    policy_dir = tmp_path / "calib" / "mini3"
+    policy_dir.mkdir(parents=True)
+    pol = dict(R=3, policy="tail", dec_k=1, ok=True, cost_ms=10.0)
+    (policy_dir / "policy.json").write_text(json.dumps(pol))
+    dest = tmp_path / "quick" / "mini3"
+    dest.mkdir(parents=True)
+    a = SimpleNamespace(policy=tmp_path / "calib")
+    w = SimpleNamespace(layout=Layout(varloop=False, passes=3))
+    got = frozen(a, w, dest)
+    assert got == dict(policy="tail", dec_k=1)
+    assert (dest / "frozen.json").is_file()
+
+
+def test_summarize_evaluation_keys_by_case(tmp_path):
+    import json
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+    from summarize_inkling2_opt import evaluation
+
+    def dump(p, obj):
+        p.write_text(json.dumps(obj))
+
+    ids = [86, 35, 128, 155, 24]
+    ev = dict(reference=dict(margin=0.01), candidate=dict(margin=0.01))
+    for i in ids:
+        dump(tmp_path / f"det-{i}.json", dict(ids=[1, 2], tokens=[10, 11, 200006]))
+        for j, side in enumerate("OABBAO"):
+            toks = [10, 12, 200006] if side == "O" and i == 86 else [10, 11, 200006]
+            cycles = (
+                [dict(width=3, edge=2, emit=2)]
+                if side == "B"
+                else []
+            )
+            dump(
+                tmp_path / f"pair-{i}-{j}.json",
+                dict(
+                    id=i,
+                    level="Level 1",
+                    order=j,
+                    side=side,
+                    prompt=[1, 2],
+                    tokens=toks,
+                    n=len(toks),
+                    stop="eos",
+                    prefill=0.01,
+                    decode=0.02,
+                    e2e=0.03,
+                    cycles=cycles,
+                ),
+            )
+        same = i != 86
+        dump(
+            tmp_path / f"control-{i}.json",
+            dict(
+                identical=same,
+                measurements=[
+                    dict(side="O", n=2, ms=20.0),
+                    dict(side="A", n=2, ms=10.0),
+                ],
+            ),
+        )
+        if not same:
+            dump(
+                tmp_path / f"old-diff-{i}.json",
+                dict(index=1, prefix=[10], evidence=[ev, ev]),
+            )
+    for side in "OAB":
+        toks = [12, 200006] if side == "O" else [11, 200006]
+        row = dict(
+            bucket=1,
+            tokens=toks,
+            stats=[],
+            wall_ms=10.0,
+            gpu_ms=9.0,
+            replay_cpu_ms=0.2,
+            segments=1,
+            operators_ms=dict(moe=9.0),
+            phases_ms=dict(core=9.0),
+        )
+        dump(tmp_path / f"{side}-profile.json", dict(ids=[1, 2], plain=[row], profile=[row]))
+
+    table, trace = [], {}
+    res = evaluation(tmp_path, "mini3", 3, table, trace)
+    assert len(table) == 30
+    assert {row["case"] for row in table} == {"mini3"}
+    assert list(trace) == ["mini3/86"]
+    assert res["legacy_first_diff"] == {86: 1}

@@ -307,6 +307,8 @@ if __name__ == "__main__":
         run(a, verify)
     else:
         from inkling2_opt_eval import calibrate, profile, quick
+        from inkling2_run import CASES
 
-        assert a.cases == "var3,var4,var5" and a.checks
+        selected = a.cases.split(",")
+        assert selected and set(selected) <= set(CASES) and a.checks
         run(a, {"calibrate": calibrate, "quick": quick, "profile": profile}[a.stage])
