@@ -63,3 +63,28 @@ lcs/engines/inkling2_{fast,online,lcs,prefill,df*,hybrid*} 的 Python/CUDA 代�
 ### 候选 6/10，修改前
 
 按 down_w 的 K 维分配激活，以形状和 C++ static_assert 固定 ABI；增加九行全部同路由且逐行值不同的 GPU 差分，先核对对应的单行 Tensor Core 输出，再执行全验收。
+
+候选 6 本地 ruff 及 26 tests 退出 0，首次 git diff --check 因报告末尾空行退出 2，仅清除文档空行后复查退出 0。提交 dfc8d36244c4a20b4abfe3457c7e457b0c73e9e5，push 和 A10 fast-forward 成功。14:56:34–15:05:13 UTC，$B all，JOB=r6-a10-all，launcher 和 worker 退出 0，gpu_guard external=[]，monitor_error=null，结束显存 0 MiB。相同专家强制 2–9 行与单行一致。先通过 sibling、df、sparse 的交叉验证、强制拒绝和零污染测试，再通过纯 LCS rollback。子集外 3 题、每题最多 97 token，22 个真实整图候选按总 decode ms/总交付 token 选最小值，DF8 与 sibling8 冻结。policy.json SHA256 3403e4effb173d50ef53b66ba29c544767dc32c856b3054fbd7e4a9cd2db4d33。固定 5 题共 20 次 DET=1、40 次 DET=0，一致。2K+128 三次；Q86 各最多 24 周期无事件及逐算子事件，另两遍同前缀配对消融。实际四引擎联合峰值读 joint-peak.json（profiling 时分路径重置峰值计数器，单独的 peak.json 只代表末段）。
+
+同卡复核上游，A10 GPU 7 启动前显存与进程归零。以候选 1 命令默认后端、补齐头文件环境，目录 r1-sg-a10-auto，退出 247，worker -9，明确在 Inkling2MoE 的 NVFP4 swizzle 处失败，GPU 恢复 0 MiB。最终 `CUDA_VISIBLE_DEVICES="" "$REF" -B benchmarks/summarize_inkling2_hybrid.py "$RUN/r6-a10-all"` 退出 0。通过两个已确认存活的 ControlMaster 仅取回 report/summary.json、report/pairs.csv，本地和远端 SHA256 分别相符，3cc236b349a07b2a93a2e65271809afe01ca123dfcf70ebf7e86b1addf2c5622、9313e24bb7fc4cb4c532b5b42f1ce6b6a6894cb8d79087fc65429c99a9ae5ed8。纯 DF 和 LCSH 分别 158.96、146.99 decode tok/s，AR 72.49、纯 LCS 73.83；五题均为纯 DF 最快。完成 6/10 轮，剩余 4 轮未用。仅提交汇总文档与表格，不再调参。
+
+## 复核入口
+
+A10 GPU 7 的 DFlash2 checkpoint 配置和主权重 SHA256 为 d094e435eb939e01fca6297f637c5af35e3da4b552f8e1ab0a181cd278a1cefa、217980ab00d116693fa5946df7bbfd967caf5fac1f529afd541fbd470ddb54ee。与上文相同的 $RUN、$REF、$UUID，$U=$RUN/sglang-upstream，$V=$RUN/venv。重放用独立输出目录，避免覆盖原始文件。以下为实际命令形式，选择空卡后由 gpu_guard 做二次检查。
+
+```bash
+cd /homes/ruoxi07/repo/LCS
+export TMPDIR=$(mktemp -d /dev/shm/inklh-ruoxi07.XXXXXXXX)
+export TRITON_CACHE_DIR=$RUN/triton CUDA_CACHE_PATH=$RUN/cuda XDG_CACHE_HOME=$RUN/cache
+export TOKENIZERS_PARALLELISM=false PYTHONDONTWRITEBYTECODE=1
+"$REF" -Bu benchmarks/bench_inkling2_hybrid.py all --cases mini3 --gpu 7 --uuid "$UUID" --output "$RUN/r6-a10-all"
+CUDA_VISIBLE_DEVICES="" "$REF" -B benchmarks/summarize_inkling2_hybrid.py "$RUN/r6-a10-all"
+CU13=$V/lib/python3.12/site-packages/nvidia/cu13
+env CPATH="$RUN/headers/usr/include/python3.12:$RUN/headers/usr/include" \
+    LD_LIBRARY_PATH="$RUN/compat:$CU13/lib:${LD_LIBRARY_PATH:-}" \
+    PATH="$V/bin:$CU13/bin:$PATH" CUDA_HOME="$CU13" TORCH_CUDA_ARCH_LIST=8.0 \
+    SGLANG_CACHE_DIR="$RUN/sg-cache" "$V/bin/python" -Bu benchmarks/bench_inkling2_upstream.py \
+    --upstream "$U" --gpu 7 --uuid "$UUID" --output "$RUN/r1-sg-a10-auto"
+```
+
+两次汇总分别在同卡 SGLang 复核期间及退出后进行，最终表使用退出后的版本。另在本地从 20 行 pairs.csv 独立重算加权吞吐、核对每题 4 个 prompt 和 token 哈希、EOS 与周期数，退出 0。15:09 UTC 再查 GPU 7 无计算 PID，0 MiB。独立上游工作区干净，原有两套 sglang 仓库未参与。
