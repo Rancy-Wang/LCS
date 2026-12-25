@@ -60,3 +60,18 @@
 ### 候选 1/10，修改前
 假设：在不改动 `lcs/` 任何推理内核与模型实现的前提下，仅解除运行/汇总脚本对 `a10` 与 `var3,var4,var5` 的硬编码限制，即可在 A12 GPU0 上用完全相同的 serving engine 与测试 setting 完成 `mini3,var3,var4,var5` 的完整校验、独立校准、5 题配对短测与算子拆解。
 范围：`benchmarks/inkling2_run.py`、`benchmarks/bench_inkling2_opt.py`、`benchmarks/inkling2_opt_eval.py`、`benchmarks/bench_inkling2_math500.py`、`benchmarks/summarize_inkling2_opt.py`、`tests/test_inkling2_opt.py` 与本记录。
+
+### 候选 1/10，验证后
+- 提交：`f718703fa58a4f7739249e92cd11c514b68f5b46`（`LCS/test`）。
+- 范围与选卡变更记录：
+  - 按用户新指令（2026-12-25 21:04+08），将对比范围收缩为严格同深度 `R=3`（`mini3` vs `var3`），保持引擎零改动。
+  - 启动前复核 A12 发现 GPU 0–3 已有外部任务占用，GPU 4–7 均完全空闲（主机 CPU 95% 空闲、内存 1.9 TiB 可用），改选 **A12 GPU 7**（`NVIDIA A100-SXM4-80GB`，`UUID: GPU-dd758a5b-7f25-6e0d-84cf-1f58b217f9cf`）。
+- 执行命令与退出码：
+  - 本地：`/opt/anaconda3/envs/myenv/bin/python -B -m pytest -q tests` → 退出码 `0`（21 passed）。
+  - A12 GPU 7：`r1-micro` → 退出码 `0`（`pid=3551064`, `external=[]`, `monitor_error=None`）；`r1-verify --reuse .../r6-ar --cases mini3,var3` → 退出码 `1`（`pid=3552690`）。
+- 结果与根因：`mini3` 模型加载、权重提取与 `inspect_rows`（`Wide row 0/1/2 []` 零误差）均通过；失败发生在 `benchmarks/check_inkling2.py:19`，因 `--reuse` 校验了 `used["gpu"] == current["gpu"]`（A10 GPU0 UUID vs A12 GPU7 UUID），尽管两者同为 `NVIDIA A100-SXM4-80GB`。
+- 下一步：进入候选 2/10，在 `check_inkling2.py` 中允许相同 GPU 硬件型号（`NVIDIA A100-SXM4-80GB`）的跨卡 HF 参考复用，并复用已通过的 `r1-micro` 跑完 `r2-verify → r2-calib → r2-quick → report`。
+
+### 候选 2/10，修改前
+假设：在 `benchmarks/check_inkling2.py` 的 `reference()` 复用分支中，当 `used["gpu"] != current["gpu"]` 时改为校验两侧 `before.json` 的 GPU 型号一致（同为 `NVIDIA A100-SXM4-80GB`，其余 `model/cfg/R/layout/template/ids` 校验不变），即可在 A12 GPU 7 复用既有 A100 HF eager 参考并一次通过 `mini3,var3` 的 `verify → calibrate → quick → summarize`。
+范围：`benchmarks/check_inkling2.py`、`tests/test_inkling2_opt.py` 与本记录（`lcs/` 仍为零改动）。

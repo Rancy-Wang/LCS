@@ -143,3 +143,47 @@ def test_summarize_evaluation_keys_by_case(tmp_path):
     assert {row["case"] for row in table} == {"mini3"}
     assert list(trace) == ["mini3/86"]
     assert res["legacy_first_diff"] == {86: 1}
+
+
+def test_reuse_allows_same_gpu_model_different_uuid(tmp_path):
+    import json
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+    import check_inkling2
+
+    old_root = tmp_path / "old"
+    cur_root = tmp_path / "cur"
+    (old_root / "mini3").mkdir(parents=True)
+    (cur_root / "mini3").mkdir(parents=True)
+    header = "index, uuid, name, memory.used [MiB]\n"
+    (old_root / "before.json").write_text(
+        json.dumps(dict(gpu=header + "0, GPU-old, NVIDIA A100-SXM4-80GB, 0 MiB"))
+    )
+    (cur_root / "before.json").write_text(
+        json.dumps(dict(gpu=header + "7, GPU-cur, NVIDIA A100-SXM4-80GB, 0 MiB"))
+    )
+    base_model = dict(model="m", cfg="c", R=3, layout=[0], template="t")
+    (old_root / "mini3" / "model.json").write_text(
+        json.dumps(dict(gpu="GPU-old", **base_model))
+    )
+    (cur_root / "mini3" / "model.json").write_text(
+        json.dumps(dict(gpu="GPU-cur", **base_model))
+    )
+    for length in check_inkling2.LENGTHS:
+        torch.save(
+            dict(ids=[length], logits=torch.zeros(1, 2)),
+            old_root / "mini3" / f"hf-{length}.pt",
+        )
+
+    orig_probe = check_inkling2.probe
+    check_inkling2.probe = lambda tok, L: [L]
+    try:
+        check_inkling2.reference(
+            None, None, None, cur_root / "mini3", SimpleNamespace(reuse=old_root)
+        )
+    finally:
+        check_inkling2.probe = orig_probe
+    assert all((cur_root / "mini3" / f"hf-{L}.pt").is_symlink() for L in check_inkling2.LENGTHS)

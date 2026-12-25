@@ -18,8 +18,18 @@ def reference(hf, layout, tok, dest, a):
             current = json.loads((dest / "model.json").read_text())
             assert all(
                 used[k] == current[k]
-                for k in ("model", "gpu", "cfg", "R", "layout", "template")
+                for k in ("model", "cfg", "R", "layout", "template")
             )
+            if used["gpu"] != current["gpu"]:
+                def gpu_name(root):
+                    return (
+                        json.loads((root / "before.json").read_text())["gpu"]
+                        .splitlines()[1]
+                        .split(",")[2]
+                        .strip()
+                    )
+
+                assert gpu_name(a.reuse) == gpu_name(dest.parent)
             path = src / target.name
             if path.is_file():
                 assert torch.load(path, weights_only=True)["ids"] == ids
